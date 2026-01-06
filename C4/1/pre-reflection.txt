@@ -1,0 +1,73 @@
+Based on my comprehensive analysis of the ZooKeeper codebase, here is the C4 Container diagram using C4-PlantUML:
+
+  @startuml ZooKeeper Container Diagram
+  !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+  title Container Diagram for Apache ZooKeeper - Server-Side Architecture
+
+  Person(client_app, "Client Application", "Application using ZooKeeper for coordination")
+  Person(admin_user, "Administrator", "Monitors and manages ZooKeeper")
+  Person(metrics_system, "Monitoring System", "Prometheus or other metrics collector")
+
+  System_Boundary(zk_ensemble, "ZooKeeper Ensemble") {
+
+      Container(zk_server, "ZooKeeper Server Process", "Java, QuorumPeer/ZooKeeperServer", "Main server process running as Leader, Follower, or Observer. Handles client requests, consensus, and state machine replication")
+
+      Container(inmem_db, "In-Memory Database", "Java, ZKDatabase + DataTree", "In-memory hierarchical namespace storing all ZNode data, ACLs, and session information")
+
+      ContainerDb(txn_log, "Transaction Log", "File System, FileTxnLog", "Write-ahead log persisting all transactions for durability and crash recovery")
+
+      ContainerDb(snapshot_store, "Snapshot Store", "File System, FileSnap", "Periodic snapshots of the complete data tree for faster recovery")
+
+      Container(admin_server, "Admin Server", "Java, Jetty", "HTTP/REST API for monitoring, metrics, and administrative commands")
+
+      Container(metrics_provider, "Metrics Provider", "Java, Prometheus Exporter", "Exposes server metrics in Prometheus format for monitoring")
+
+      Container(quorum_comm, "Quorum Communication Layer", "Java NIO/TCP, QuorumCnxManager", "Manages peer-to-peer communication for leader election (port 3888) and transaction replication (port 2888)")
+
+      Container(client_handler, "Client Connection Handler", "Java NIO/Netty, ServerCnxnFactory", "Manages client connections and ZooKeeper protocol communication using Jute serialization")
+  }
+
+  Rel(client_app, client_handler, "Connects to", "TCP/2181, ZooKeeper Protocol")
+  Rel(client_handler, zk_server, "Routes requests to", "Internal API")
+  Rel(zk_server, inmem_db, "Reads/writes data", "In-process calls")
+  Rel(zk_server, txn_log, "Appends transactions", "File I/O, WAL")
+  Rel(zk_server, snapshot_store, "Writes/reads snapshots", "File I/O")
+  Rel(zk_server, admin_server, "Provides metrics & commands", "Internal API")
+  Rel(zk_server, metrics_provider, "Exports metrics", "Internal API")
+  Rel(zk_server, quorum_comm, "Coordinates with peers", "Internal API")
+
+  Rel(quorum_comm, zk_server, "Receives proposals/votes", "QuorumPacket")
+  Rel_Back(quorum_comm, quorum_comm, "Peer-to-peer sync", "TCP/2888 (data)\nTCP/3888 (election)")
+
+  Rel(inmem_db, txn_log, "Restored from on startup", "File I/O")
+  Rel(inmem_db, snapshot_store, "Restored from on startup", "File I/O")
+
+  Rel(admin_user, admin_server, "Monitors & manages", "HTTP/8080")
+  Rel(metrics_system, metrics_provider, "Scrapes metrics", "HTTP/7000")
+
+  SHOW_LEGEND()
+
+  @enduml
+
+  This C4 Container diagram accurately represents the ZooKeeper server-side architecture based on the actual codebase structure. Key points:
+
+  Containers (deployable/runnable units):
+  - ZooKeeper Server Process: Main Java application (Leader/Follower/Observer roles)
+  - In-Memory Database: ZKDatabase + DataTree for fast data access
+  - Transaction Log: File-based write-ahead log for durability
+  - Snapshot Store: File-based periodic snapshots
+  - Admin Server: Jetty-based HTTP server for administration
+  - Metrics Provider: Prometheus exporter for monitoring
+  - Quorum Communication Layer: Handles peer-to-peer coordination
+  - Client Connection Handler: NIO/Netty-based client protocol handler
+
+  External Actors:
+  - Client applications (external systems)
+  - Administrators and monitoring systems
+
+  Key Interactions:
+  - Clients connect via port 2181 using the ZooKeeper protocol with Jute serialization
+  - Server ensemble members communicate via ports 2888 (data sync) and 3888 (leader election)
+  - Admin interface on port 8080, metrics on port 7000
+  - All data persisted to transaction log and snapshots on the file system

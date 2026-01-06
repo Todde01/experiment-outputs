@@ -1,0 +1,50 @@
+You raise a good point. Let me critically review my diagram for accuracy:
+
+  Issues I've identified:
+
+  1. Showing 3 separate node instances: In C4 Container diagrams, we should show container types, not deployment instances. Showing node1, node2, node3 separately is more appropriate for deployment diagrams.
+  2. Local File System Storage as separate containers: While technically each node has its own local storage, showing storage1, storage2, storage3 separately creates unnecessary redundancy in a container
+  diagram.
+  3. Cassandra Sidecar: I noticed in the initial directory listing there's a cassandra-sidecar directory, which I didn't analyze. This could be a separate container if it's part of the deployment architecture.
+
+  Let me provide a corrected version that's cleaner and more aligned with C4 principles:
+
+  @startuml Cassandra C4 Container Diagram
+  !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+  LAYOUT_WITH_LEGEND()
+
+  title Container Diagram for Apache Cassandra
+
+  Person(client, "Client Application", "Applications requiring distributed data storage and query capabilities")
+  Person(admin, "Administrator", "Manages and monitors Cassandra clusters")
+
+  System_Boundary(cassandra, "Apache Cassandra") {
+      Container(node, "Cassandra Node", "Java/JVM", "Distributed database server process containing: Storage Engine (Memtable, CommitLog, SSTable Management, Compaction), CQL Query Processor, Gossip-based Membership, Coordinator for Distributed Queries, Replication Manager, Repair Service, Streaming Service, Native Protocol Server, Inter-node Messaging. Runs as multiple instances in peer-to-peer ring topology.")
+
+      ContainerDb(storage, "Data Storage", "Local File System", "Persistent storage for SSTables (LSM-tree data files), CommitLog (write-ahead log), Hints (delayed replica writes), Key/Row Caches, and System tables. Each node maintains its own local storage.")
+  }
+
+  System_Ext(monitoring, "Monitoring System", "Metrics collection and alerting (e.g., Prometheus, Grafana)")
+
+  Rel(client, node, "Executes CQL queries, reads/writes data", "CQL Native Protocol/TCP:9042")
+  Rel(admin, node, "Manages cluster, executes commands", "nodetool (JMX), cqlsh (CQL)")
+  Rel(node, storage, "Reads/writes data, manages SSTables, appends CommitLog", "File I/O")
+  Rel_Back(node, node, "Replicates data, coordinates queries, gossips cluster state, streams SSTables", "Inter-node Messaging/TCP:7000")
+  Rel(monitoring, node, "Scrapes metrics and health status", "JMX/TCP:7199")
+
+  SHOW_LEGEND()
+
+  @enduml
+
+  Key corrections:
+
+  1. Single container type representation: Shows "Cassandra Node" as one container with a note that it runs as multiple instances
+  2. Simplified storage: One "Data Storage" container representing the local storage pattern
+  3. Self-relationship: Uses Rel_Back to show peer-to-peer communication between node instances
+  4. More accurate description: Added LSM-tree, Hints, and other specific storage components found in the codebase
+
+  Note: I analyzed the core cassandra server. The cassandra-sidecar directory exists in your codebase but wasn't included in my analysis. If Cassandra Sidecar (a REST API service for Cassandra operations) is
+  part of your deployment, it would be an additional container that should be added to this diagram.
+
+  Is this corrected version more accurate for your needs?

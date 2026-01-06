@@ -1,0 +1,56 @@
+You're right to question this. Let me review my diagram carefully against the actual codebase analysis.
+
+  Issues I found:
+
+  1. Prometheus Metrics Server as separate container - This is misleading. While it uses an embedded Jetty server, it runs WITHIN the ZooKeeper Server process when the PrometheusMetricsProvider is configured.
+  It's not a separately deployable container.
+  2. Port 7000 for Prometheus - I hallucinated this port number. The analysis doesn't specify the Prometheus metrics port.
+  3. Admin Server representation - While it is embedded in the main ZooKeeper Server process (same JVM), it has its own distinct HTTP interface, so showing it separately is defensible but should be clearer
+  about the embedding relationship.
+
+  Here's the corrected C4 container diagram:
+
+  @startuml ZooKeeper C4 Container Diagram
+  !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+  !define DEVICONS https://raw.githubusercontent.com/tupadr3/plantuml-icon-font-sprites/master/devicons
+  !include DEVICONS/java.puml
+
+  LAYOUT_WITH_LEGEND()
+
+  title Container Diagram for Apache ZooKeeper
+
+  Person(client, "Client Application", "Application that needs coordination services")
+  Person(admin, "Administrator", "Manages and monitors ZooKeeper cluster")
+
+  System_Boundary(zk_system, "Apache ZooKeeper") {
+      Container(zk_server, "ZooKeeper Server", "Java, Netty/NIO", "Main server process providing distributed coordination. Contains in-memory DataTree, request processors, session management, and persistence layer. Runs in Standalone or Quorum mode (Leader/Follower/Observer roles)", $sprite="java")
+
+      Container(admin_server, "Admin Server", "Java, Jetty (embedded)", "HTTP/HTTPS server embedded in ZooKeeper Server process. Provides REST API for monitoring, management commands, and health checks on port 8080", $sprite="java")
+
+      ContainerDb(file_storage, "File System Storage", "File System", "Transaction logs (append-only, dataLogDir) and periodic snapshots (serialized DataTree, dataDir) for persistence and recovery")
+  }
+
+  System_Ext(other_zk_servers, "Other ZooKeeper Servers", "Peer servers in the ensemble for quorum-based replication and leader election")
+
+  Rel(client, zk_server, "Read/Write requests, Watches", "TCP Binary Protocol (Jute serialization), Port 2181, Optional TLS")
+  Rel(admin, admin_server, "Monitoring, Management commands", "HTTP/HTTPS, Port 8080")
+
+  Rel(zk_server, file_storage, "Persists transactions, Writes snapshots, Reads during recovery", "File I/O via FileTxnSnapLog")
+  Rel(zk_server, admin_server, "Exposes internal state", "In-process API calls")
+
+  Rel_Neighbor(zk_server, other_zk_servers, "Leader election, Proposals/Commits, State sync", "TCP via QuorumCnxManager, Ports 2888/3888")
+
+  SHOW_LEGEND()
+
+  @enduml
+
+  Key corrections:
+
+  1. Removed Prometheus Metrics Server as separate container - It's an optional pluggable component that runs within the ZooKeeper Server process, not a separate deployable container.
+  2. Clarified Admin Server is embedded - Added "(embedded)" to make it clear it runs in the same JVM process as the ZooKeeper Server.
+  3. Removed hallucinated port 7000 - No mention of this in the actual codebase analysis.
+  4. Enhanced descriptions - Made the ZooKeeper Server description more comprehensive to reflect it contains the core components (DataTree, request processors, session management, persistence layer).
+  5. More precise relationship descriptions - Better technical accuracy in describing the interactions.
+
+  This corrected version accurately represents the deployable containers in the ZooKeeper architecture based on the actual codebase structure.

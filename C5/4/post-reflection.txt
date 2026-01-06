@@ -1,0 +1,67 @@
+You're right to question this. Let me review and provide a corrected version. After analyzing the actual source code structure, I found some issues:
+
+Corrections needed:
+1. Memtable and Compaction Manager should not be separate containers - they are components within the storage engine, not independently deployable units
+2. Commit Log is also part of the storage subsystem, not a standalone container
+3. The Sidecar is actually a separate deployable service, so it should be outside the main system boundary
+4. Missing the Internode Messaging container which is a distinct runtime component
+
+Here's the corrected C4 Container diagram:
+
+plantuml
+@startuml cassandra-c4-container
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Container Diagram for Apache Cassandra
+
+Person(client_app, "Client Application", "Application using Cassandra")
+Person(admin, "Administrator", "Manages cluster")
+
+System_Boundary(cassandra_system, "Apache Cassandra Node") {
+    Container(native_transport, "Native Transport Server", "Netty", "Handles CQL client connections (port 9042)")
+    Container(cql_processor, "CQL Query Processor", "Java", "Parses and executes CQL queries")
+    Container(storage_proxy, "Storage Proxy", "Java", "Coordinates distributed read/write operations")
+    Container(storage_engine, "Storage Engine", "Java", "Manages data persistence: CommitLog, Memtables, SSTables, and Compaction")
+    Container(storage_service, "Storage Service", "Java", "Manages node lifecycle and cluster membership")
+    Container(internode_messaging, "Internode Messaging", "Netty", "Handles node-to-node communication (port 7000)")
+    Container(gossip, "Gossip Service", "Java", "Distributes cluster state via gossip protocol")
+    Container(streaming, "Streaming Service", "Java", "Handles bulk data transfer between nodes")
+    Container(repair_service, "Repair Service", "Java", "Coordinates anti-entropy repairs")
+    Container(jmx_server, "JMX Server", "Java JMX", "Exposes management operations (port 7199)")
+}
+
+System_Ext(sidecar, "Cassandra Sidecar", "Provides REST API for snapshots and operations")
+System_Ext(monitoring, "Monitoring System", "Collects metrics")
+
+Rel(client_app, native_transport, "Executes queries", "CQL/TCP")
+Rel(admin, jmx_server, "Manages", "JMX")
+Rel(admin, sidecar, "Operates", "REST")
+
+Rel(native_transport, cql_processor, "Routes queries")
+Rel(cql_processor, storage_proxy, "Executes operations")
+Rel(storage_proxy, storage_engine, "Reads/writes data")
+Rel(storage_proxy, storage_service, "Gets topology")
+Rel(storage_proxy, internode_messaging, "Sends to replicas")
+
+Rel(storage_service, gossip, "Updates state")
+Rel(storage_service, streaming, "Coordinates transfers")
+Rel(repair_service, streaming, "Transfers data")
+
+Rel(internode_messaging, storage_proxy, "Receives requests")
+Rel(internode_messaging, gossip, "Exchanges gossip")
+Rel(internode_messaging, streaming, "Streams data")
+
+Rel(sidecar, jmx_server, "Queries state", "JMX")
+Rel(sidecar, storage_engine, "Manages snapshots", "File System")
+Rel(monitoring, jmx_server, "Collects metrics", "JMX")
+
+@enduml
+
+
+Key corrections:
+• **Storage Engine** is now a single container encompassing CommitLog, Memtables, SSTables, and Compaction (they're not separately deployable)
+• **Internode Messaging** is properly represented as the container handling node-to-node communication
+• **Sidecar** is correctly shown as an external system (separate deployment)
+• Simplified to show one Cassandra node's containers (the distributed nature is implied through internode communication)

@@ -1,0 +1,59 @@
+Based on my comprehensive analysis of the ZooKeeper source code, here is the C4 Container diagram using C4-PlantUML:
+
+  @startuml ZooKeeper Container Diagram
+  !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+  LAYOUT_WITH_LEGEND()
+
+  title Container Diagram for Apache ZooKeeper
+
+  Person(client_app, "Client Application", "Application using distributed coordination")
+  Person(admin, "Administrator", "System administrator monitoring and managing ZooKeeper")
+  System_Ext(prometheus, "Prometheus", "Metrics collection and monitoring system")
+
+  System_Boundary(zk_system, "Apache ZooKeeper System") {
+      Container(zk_server, "ZooKeeper Server Node", "Java, Netty/NIO", "Provides distributed coordination services, maintains in-memory data tree, handles client sessions and watches. Runs as Leader, Follower, or Observer in cluster mode.")
+
+      ContainerDb(txn_log, "Transaction Log", "File System", "Write-ahead log storing all write transactions sequentially for durability and recovery. Files: log.<zxid>")
+
+      ContainerDb(snapshot, "Snapshot Storage", "File System", "Periodic snapshots of the entire in-memory data tree for faster recovery. Files: snapshot.<zxid>")
+
+      Container(admin_server, "Admin Server", "Java, Jetty", "HTTP endpoint providing monitoring, statistics, and administrative commands via REST API and four-letter commands")
+
+      Container(metrics_exporter, "Prometheus Metrics Exporter", "Java, Jetty", "Optional plugin exposing ZooKeeper and JVM metrics in Prometheus format via HTTP endpoint")
+  }
+
+  Rel(client_app, zk_server, "Creates znodes, sets watches, maintains sessions", "TCP (port 2181), Jute binary protocol")
+  Rel(client_app, zk_server, "Reads data, receives watch notifications", "TCP (port 2181)")
+
+  Rel(zk_server, txn_log, "Appends transactions, fsync for durability", "File I/O")
+  Rel(zk_server, snapshot, "Writes periodic snapshots, reads on startup", "File I/O")
+  Rel(txn_log, zk_server, "Replays transactions during recovery", "File I/O")
+  Rel(snapshot, zk_server, "Restores data tree during startup", "File I/O")
+
+  Rel(zk_server, admin_server, "Provides server statistics and configuration", "Internal")
+  Rel(zk_server, metrics_exporter, "Publishes metrics data", "Internal")
+
+  Rel(admin, admin_server, "Queries status, executes commands", "HTTP/JSON (port 8080)")
+  Rel(prometheus, metrics_exporter, "Scrapes metrics", "HTTP (port 7000)")
+
+  Rel_Back(zk_server, zk_server, "Leader election, proposal distribution, quorum voting", "TCP (ports 2888/3888), ZAB protocol")
+
+  SHOW_LEGEND()
+
+  @enduml
+
+  Key Container Explanations:
+
+  ZooKeeper Server Node - The main deployable runtime unit (QuorumPeerMain or ZooKeeperServerMain). In cluster mode, multiple instances form an ensemble with Leader/Follower/Observer roles coordinating via the
+   ZAB protocol.
+
+  Transaction Log - File-based persistent storage (FileTxnLog) ensuring durability through write-ahead logging. Located in dataLogDir.
+
+  Snapshot Storage - File-based periodic snapshots (FileSnap) of the in-memory DataTree for faster recovery. Located in dataDir.
+
+  Admin Server - Embedded Jetty server (JettyAdminServer) providing HTTP REST API for monitoring and administrative operations.
+
+  Prometheus Metrics Exporter - Optional pluggable metrics provider exposing metrics in Prometheus format via HTTP endpoint.
+
+  This diagram accurately reflects the actual codebase structure discovered in the analysis, showing only components that exist in the ZooKeeper source code.

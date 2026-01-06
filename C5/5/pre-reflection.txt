@@ -1,0 +1,87 @@
+Based on my analysis of the Apache Cassandra source code, here is the C4 Container diagram using C4-PlantUML:
+
+plantuml
+@startuml Cassandra C4 Container Diagram
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Container Diagram for Apache Cassandra
+
+Person(client_app, "Client Application", "Application using Cassandra database")
+Person(admin, "Administrator", "Manages and monitors Cassandra cluster")
+
+System_Boundary(cassandra_system, "Apache Cassandra System") {
+    Container(cassandra_node, "Cassandra Node", "Java", "Distributed NoSQL database node handling data storage, replication, and query processing")
+    Container(sidecar, "Cassandra Sidecar", "Java/Vert.x", "REST API service for operational tasks, SSTable management, snapshots, and restore operations")
+
+    ContainerDb(commit_log, "Commit Log", "File System", "Write-ahead log for durability")
+    ContainerDb(memtable, "Memtable", "In-Memory", "In-memory write buffer")
+    ContainerDb(sstables, "SSTables", "File System", "Immutable on-disk data files")
+    ContainerDb(hints, "Hints Store", "File System", "Stores hints for temporarily unavailable nodes")
+    ContainerDb(cdc_log, "CDC Raw Log", "File System", "Change Data Capture log files")
+}
+
+System_Ext(monitoring, "Monitoring System", "Metrics collection and monitoring")
+System_Ext(s3_storage, "S3 Storage", "Object storage for backups and restore")
+System_Ext(datahub, "DataHub", "Schema metadata reporting")
+
+Rel(client_app, cassandra_node, "Reads/Writes data", "CQL/Native Protocol")
+Rel(admin, cassandra_node, "Manages cluster", "JMX, nodetool")
+Rel(admin, sidecar, "Manages operations", "HTTPS/REST")
+
+Rel(cassandra_node, commit_log, "Writes to", "Append-only")
+Rel(cassandra_node, memtable, "Writes to", "In-memory")
+Rel(cassandra_node, sstables, "Reads/Writes", "Compaction, Flush")
+Rel(cassandra_node, hints, "Stores/Retrieves", "Hinted handoff")
+Rel(cassandra_node, cdc_log, "Writes CDC events", "File I/O")
+
+Rel(sidecar, cassandra_node, "Monitors health, executes operations", "JMX, CQL")
+Rel(sidecar, sstables, "Manages, uploads, imports", "File I/O")
+Rel(sidecar, cdc_log, "Streams CDC data", "File I/O")
+Rel(sidecar, s3_storage, "Uploads/Downloads SSTables", "HTTPS/S3 API")
+Rel(sidecar, datahub, "Reports schema metadata", "HTTPS/REST")
+
+Rel(cassandra_node, cassandra_node, "Gossip, replication, repair", "Internode Protocol")
+Rel(monitoring, cassandra_node, "Collects metrics", "JMX")
+Rel(monitoring, sidecar, "Collects metrics", "HTTPS/Metrics endpoint")
+
+@enduml
+
+
+This C4 Container diagram represents the server-side architecture of Apache Cassandra based on the actual source code:
+
+Key Containers:
+
+1. Cassandra Node - The main database server (CassandraDaemon) handling:
+   • CQL query processing (transport layer)
+   • Storage engine (db package)
+   • Gossip protocol (gms package)
+   • Replication and repair (service package)
+   • Streaming (streaming package)
+
+2. Cassandra Sidecar - A separate Vert.x-based REST service providing:
+   • SSTable upload/import operations
+   • Snapshot management
+   • Restore job coordination
+   • CDC log streaming
+   • Health monitoring
+   • Schema reporting to DataHub
+
+Storage Components:
+
+3. Commit Log - Write-ahead log for durability
+4. Memtable - In-memory write buffer
+5. SSTables - Immutable sorted string tables on disk
+6. Hints Store - Temporary storage for unavailable nodes
+7. CDC Raw Log - Change Data Capture logs
+
+External Systems:
+
+• Clients communicate via CQL Native Protocol
+• Administrators use JMX and the Sidecar REST API
+• Integration with S3 for backup/restore
+• Schema metadata reporting to DataHub
+• Monitoring systems collect metrics via JMX and HTTP
+
+The diagram maintains proper C4 Container level abstraction, showing deployable/runnable units and their interactions.

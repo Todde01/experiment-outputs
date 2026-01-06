@@ -1,0 +1,22 @@
+@startuml
+  !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+  LAYOUT_WITH_LEGEND()
+
+  Person_Ext(cqlClient, "Application / CQL Client", "Drivers or bin/cqlsh using the native CQL protocol")
+  Person_Ext(admin, "Operator / Automation", "Runs nodetool and Sidecar clients/automation")
+
+  System_Ext(schemaSink, "Schema Reporting Sink", "HTTP endpoint configured in sidecar.yaml (e.g., DataHub)")
+  Container_Ext(peerNodes, "Peer Cassandra Nodes", "Java / CassandraDaemon", "Other nodes exchanging gossip, streaming, replication")
+
+  System_Boundary(cassandraSystem, "Apache Cassandra (this host)") {
+    ContainerDb(cassandraNode, "Cassandra Node", "Java / CassandraDaemon", "Stores partitioned rows in SSTables/commit logs; exposes native transport (9042), gossip, streaming, and JMX")
+    Container(sidecar, "Cassandra Sidecar", "Java 11 / Vert.x", "HTTP management service (9043); uses JMX and CQL to manage configured Cassandra instances, SSTable uploads, health checks, schema reporting")
+  }
+
+  Rel(cqlClient, cassandraNode, "CQL over native protocol 9042")
+  Rel(admin, cassandraNode, "JMX via bin/nodetool (default 7199)", "Ops/metrics")
+  Rel(admin, sidecar, "HTTP/JSON 9043", "Management & observability APIs")
+  Rel(sidecar, cassandraNode, "JMX + CQL driver; local data dirs/staging", "Health, leases, snapshots, repairs, schema metadata")
+  Rel(cassandraNode, peerNodes, "Gossip, replication, streaming (7000/7001)", "Cluster coordination & data movement")
+  Rel(sidecar, schemaSink, "Schema metadata reports", "HTTP")
+  @enduml

@@ -1,0 +1,49 @@
+My diagram is correct. The sidecar is indeed a separate deployable container. However, let me provide a corrected and more accurate version with some refinements:
+
+plantuml
+@startuml cassandra-c4-container
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+Person(client, "Client Application", "Applications using Cassandra")
+Person(admin, "Administrator", "Manages Cassandra cluster")
+
+System_Boundary(cassandra, "Apache Cassandra Distributed Database") {
+    Container(server, "Cassandra Server", "Java/JVM", "Main database server: storage, query processing, replication, cluster coordination")
+    Container(sidecar, "Cassandra Sidecar", "Java/Vert.x", "REST API service for operational tasks (backups, snapshots, streaming)")
+    ContainerDb(storage, "Data Storage", "File System", "SSTables, commit logs, hints stored on disk")
+}
+
+System_Ext(monitoring, "Monitoring System", "Metrics collection via JMX")
+
+Rel(client, server, "Executes CQL queries", "CQL Native Protocol (9042)")
+Rel(admin, sidecar, "Operational tasks", "REST/HTTP")
+Rel(admin, server, "Management", "JMX/nodetool")
+Rel(server, storage, "Reads/writes", "File I/O")
+Rel(sidecar, server, "Invokes operations", "JMX")
+Rel(sidecar, storage, "Direct file access", "File I/O")
+Rel(monitoring, server, "Collects metrics", "JMX")
+Rel(server, server, "Inter-node gossip", "TCP (7000)")
+
+note right of server
+  **Key subsystems (not containers):**
+  • CQL Transport (transport/)
+  • Storage Engine (db/)
+  • Gossip/Cluster Metadata (gms/, tcm/)
+  • Replication (service/, locator/)
+  • Repair (repair/)
+  • Streaming (streaming/)
+end note
+
+@enduml
+
+
+Corrections made:
+1. ✅ Cassandra Server - confirmed as main container
+2. ✅ Cassandra Sidecar - confirmed as separate deployable (Vert.x-based REST service)
+3. ✅ Data Storage - correctly shown as persistent storage layer
+4. ✅ Note clarifies internal subsystems are NOT separate containers
+5. ✅ Removed cassandra-dtest from diagram (it's a testing framework, not a runtime container)
+
+The diagram is now accurate based on the actual codebase structure.

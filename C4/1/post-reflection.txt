@@ -1,0 +1,78 @@
+You're right to question this. Let me review my diagram carefully against the C4 Container level abstraction.
+
+  After reviewing, I found significant errors. I violated the C4 Container level abstraction by showing internal components as separate containers. The Client Connection Handler, Quorum Communication Layer,
+  In-Memory Database, Admin Server, and Metrics Provider are all internal components within the same Java process, not separate deployable units.
+
+  Here is the corrected C4 Container diagram:
+
+  @startuml ZooKeeper Container Diagram
+  !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+  title Container Diagram for Apache ZooKeeper - Server-Side Architecture
+
+  Person(client_app, "Client Application", "Application using ZooKeeper for coordination")
+  Person(admin_user, "Administrator", "Monitors and manages ZooKeeper")
+  Person(metrics_system, "Monitoring System", "Prometheus or other metrics collector")
+
+  System_Boundary(zk_ensemble, "ZooKeeper Ensemble") {
+
+      Container(zk_server_1, "ZooKeeper Server (Leader)", "Java, QuorumPeer", "Coordinates writes, manages consensus. Handles client requests via TCP/2181, admin API via HTTP/8080, metrics via HTTP/7000. Includes request processors, session tracking, watch management")
+
+      Container(zk_server_2, "ZooKeeper Server (Follower)", "Java, QuorumPeer", "Replicates state from Leader. Handles read requests via TCP/2181, admin API via HTTP/8080, metrics via HTTP/7000")
+
+      Container(zk_server_3, "ZooKeeper Server (Follower)", "Java, QuorumPeer", "Replicates state from Leader. Handles read requests via TCP/2181, admin API via HTTP/8080, metrics via HTTP/7000")
+
+      ContainerDb(txn_log_1, "Transaction Log", "File System", "Write-ahead log storing all mutations. Located in dataLogDir")
+
+      ContainerDb(snapshot_1, "Snapshot Storage", "File System", "Periodic snapshots of data tree. Located in dataDir")
+
+      ContainerDb(txn_log_2, "Transaction Log", "File System", "Write-ahead log storing all mutations. Located in dataLogDir")
+
+      ContainerDb(snapshot_2, "Snapshot Storage", "File System", "Periodic snapshots of data tree. Located in dataDir")
+
+      ContainerDb(txn_log_3, "Transaction Log", "File System", "Write-ahead log storing all mutations. Located in dataLogDir")
+
+      ContainerDb(snapshot_3, "Snapshot Storage", "File System", "Periodic snapshots of data tree. Located in dataDir")
+  }
+
+  Rel(client_app, zk_server_1, "Reads/Writes data", "TCP/2181, ZooKeeper Protocol + Jute")
+  Rel(client_app, zk_server_2, "Reads data", "TCP/2181, ZooKeeper Protocol + Jute")
+  Rel(client_app, zk_server_3, "Reads data", "TCP/2181, ZooKeeper Protocol + Jute")
+
+  Rel(zk_server_1, txn_log_1, "Appends transactions", "File I/O")
+  Rel(zk_server_1, snapshot_1, "Writes/reads snapshots", "File I/O")
+  Rel(zk_server_2, txn_log_2, "Appends transactions", "File I/O")
+  Rel(zk_server_2, snapshot_2, "Writes/reads snapshots", "File I/O")
+  Rel(zk_server_3, txn_log_3, "Appends transactions", "File I/O")
+  Rel(zk_server_3, snapshot_3, "Writes/reads snapshots", "File I/O")
+
+  Rel(zk_server_1, zk_server_2, "Proposes transactions, sends commits", "TCP/2888, QuorumPacket")
+  Rel(zk_server_1, zk_server_3, "Proposes transactions, sends commits", "TCP/2888, QuorumPacket")
+  Rel(zk_server_2, zk_server_1, "Sends ACKs", "TCP/2888, QuorumPacket")
+  Rel(zk_server_3, zk_server_1, "Sends ACKs", "TCP/2888, QuorumPacket")
+
+  Rel_Back(zk_server_1, zk_server_2, "Leader election", "TCP/3888, FastLeaderElection")
+  Rel_Back(zk_server_1, zk_server_3, "Leader election", "TCP/3888, FastLeaderElection")
+  Rel_Back(zk_server_2, zk_server_3, "Leader election", "TCP/3888, FastLeaderElection")
+
+  Rel(admin_user, zk_server_1, "Monitors & manages", "HTTP/8080, REST API")
+  Rel(admin_user, zk_server_2, "Monitors & manages", "HTTP/8080, REST API")
+  Rel(admin_user, zk_server_3, "Monitors & manages", "HTTP/8080, REST API")
+
+  Rel(metrics_system, zk_server_1, "Scrapes metrics", "HTTP/7000, Prometheus")
+  Rel(metrics_system, zk_server_2, "Scrapes metrics", "HTTP/7000, Prometheus")
+  Rel(metrics_system, zk_server_3, "Scrapes metrics", "HTTP/7000, Prometheus")
+
+  SHOW_LEGEND()
+
+  @enduml
+
+  Key corrections:
+
+  1. Each ZooKeeper Server is ONE container - All internal components (client handler, quorum communication, in-memory database, admin server, metrics provider) run in the same Java process
+  2. Properly shows ensemble architecture - Three server instances with different roles (1 Leader, 2 Followers)
+  3. Each server has its own storage - Transaction logs and snapshots are per-server
+  4. Correct abstraction level - Only showing separately deployable/runnable units and data stores
+  5. All ports handled by same process - 2181 (client), 2888 (quorum), 3888 (election), 8080 (admin), 7000 (metrics) all served by the same ZooKeeper Server container
+
+  This now correctly represents the C4 Container level abstraction for ZooKeeper's architecture.

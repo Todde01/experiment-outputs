@@ -1,0 +1,55 @@
+You're right to question this. After reviewing my diagram, I need to make corrections. The main issues are:
+
+1. Container_Boundary is not a valid C4-PlantUML construct - I incorrectly nested components inside the Cassandra Node
+2. Abstraction level mixing - Some items I listed are internal components/libraries, not separate deployable containers
+3. Incorrect relationships - Some relationships don't make architectural sense at the container level
+
+Here's the corrected C4 Container diagram:
+
+plantuml
+@startuml cassandra-c4-container
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+Person(client, "Client Application", "Application using Cassandra database")
+
+System_Boundary(cassandra_system, "Apache Cassandra System") {
+    Container(cassandra_node, "Cassandra Database Node", "Java/JVM", "Stores and manages distributed data with replication. Includes: Storage Engine (Memtable, SSTable, CommitLog), Query Processor (CQL), Storage Service, Gossip, Repair, Streaming, Hints, Caching")
+
+    Container(sidecar, "Cassandra Sidecar", "Java/Vert.x", "REST API service for operational tasks: snapshots, data streaming, restore operations, CDC management")
+
+    Container(jmx_interface, "JMX Management Interface", "Java JMX", "Exposes management and monitoring operations via JMX protocol")
+
+    Container(nodetool, "nodetool", "Java CLI", "Command-line administration tool for cluster management")
+
+    Container(cqlsh, "cqlsh", "Python CLI", "Interactive CQL shell for database queries")
+}
+
+Rel(client, cassandra_node, "Reads/writes data", "CQL Binary Protocol/TCP:9042")
+Rel(client, sidecar, "Manages operations", "HTTPS/REST")
+
+Rel(cassandra_node, cassandra_node, "Replicates data, gossips state", "Internode Protocol/TCP:7000")
+
+Rel(sidecar, cassandra_node, "Performs operations on", "JMX/Local")
+Rel(sidecar, jmx_interface, "Invokes via")
+
+Rel(nodetool, jmx_interface, "Manages cluster via", "JMX/TCP:7199")
+Rel(cqlsh, cassandra_node, "Executes queries", "CQL Binary Protocol/TCP:9042")
+
+Rel(jmx_interface, cassandra_node, "Exposes management operations from")
+
+@enduml
+
+
+Key corrections:
+
+1. Cassandra Node is a single deployable container (the JVM process) - internal components like Memtable, SSTable, Gossip, etc. are described in the technology/description, not as separate containers
+2. JMX Interface is correctly shown as a separate container (it's a distinct management endpoint)
+3. Sidecar is a separate deployable service (runs as its own process)
+4. nodetool and cqlsh are client-side tools (separate executables)
+5. Removed invalid Container_Boundary construct
+6. Fixed relationships to show proper container-level interactions
+7. Clients are treated as external (per your requirement)
+
+This now correctly represents the C4 Container level abstraction with only deployable/runnable units.

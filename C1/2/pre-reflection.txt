@@ -1,0 +1,20 @@
+@startuml
+  !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+  Person(cql_client, "CQL Client", "External application using Cassandra's native protocol")
+    Container(cassandra_node, "Cassandra Node", "Java daemon (org.apache.cassandra.service.CassandraDaemon)", "Stores and replicates data; exposes CQL via NativeTransportService and JMX for management")
+    ContainerDb(data_files, "Local Data Files", "Commit logs & SSTables on disk", "Durable storage used by the Cassandra node")
+    Container(sidecar, "Cassandra Sidecar", "Java / Vert.x (org.apache.cassandra.sidecar.CassandraSidecarDaemon)", "HTTP service for management/repair; talks to Cassandra via JMX+CQL and streams SSTables")
+  }
+
+  System_Ext(peer_nodes, "Peer Cassandra Nodes", "Other nodes in the ring for gossip/replication")
+
+  Rel(cql_client, cassandra_node, "CQL over native transport (Netty)", "TCP")
+  Rel(admin, sidecar, "HTTP/REST management APIs")
+  Rel(admin, cassandra_node, "JMX (nodetool/JMXTool)", "TCP")
+  Rel(cassandra_node, data_files, "Reads/Writes commit logs & SSTables", "Disk I/O")
+  Rel(sidecar, cassandra_node, "JMX + CQL driver for ops/metadata", "TCP")
+  Rel(sidecar, data_files, "Reads/streams SSTable components", "Filesystem access")
+  Rel(cassandra_node, peer_nodes, "Gossip, replication, repair, streaming", "Inter-node TCP")
+
+  @enduml

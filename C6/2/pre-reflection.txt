@@ -1,0 +1,60 @@
+Based on my analysis of the Apache ZooKeeper source code, here is the C4 Container diagram using C4-PlantUML:
+
+plantuml
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Container Diagram for Apache ZooKeeper Server Architecture
+
+Person(client, "Client Application", "Application using ZooKeeper for distributed coordination")
+
+System_Boundary(zk_ensemble, "Apache ZooKeeper Ensemble") {
+    Container(zk_server, "ZooKeeper Server", "Java", "Core server processing client requests and managing distributed state (ZooKeeperServer)")
+    Container(quorum_peer, "Quorum Peer", "Java", "Manages cluster membership, leader election, and peer-to-peer communication (QuorumPeer, Leader, Follower, Observer)")
+    Container(data_tree, "DataTree", "Java In-Memory", "In-memory hierarchical namespace storing znodes, ACLs, and ephemeral nodes")
+    Container(txn_log, "Transaction Log", "FileTxnLog", "Write-ahead log persisting all state-changing transactions to disk")
+    Container(snapshot_store, "Snapshot Store", "FileSnap", "Periodic snapshots of DataTree state for fast recovery")
+    Container(request_chain, "Request Processor Chain", "Java Pipeline", "Multi-stage pipeline: PrepRequestProcessor → SyncRequestProcessor → FinalRequestProcessor")
+    Container(cnxn_factory, "Connection Factory", "NIO/Netty", "Manages client TCP connections (NIOServerCnxnFactory or NettyServerCnxnFactory)")
+    Container(session_tracker, "Session Tracker", "Java", "Tracks active client sessions and handles session expiration (SessionTrackerImpl)")
+    Container(admin_server, "Admin Server", "Jetty HTTP", "REST API for monitoring, metrics, and administrative commands")
+    Container(metrics_provider, "Metrics Provider", "Prometheus/JMX", "Exposes operational metrics for monitoring systems")
+}
+
+Rel(client, cnxn_factory, "Connects to", "TCP (port 2181)")
+Rel(cnxn_factory, zk_server, "Routes client requests")
+Rel(zk_server, request_chain, "Processes through pipeline")
+Rel(request_chain, data_tree, "Reads/Writes znodes")
+Rel(request_chain, txn_log, "Appends transactions")
+Rel(request_chain, snapshot_store, "Triggers periodic snapshots")
+Rel(zk_server, session_tracker, "Manages client sessions")
+Rel(zk_server, quorum_peer, "Coordinates cluster state")
+Rel(quorum_peer, quorum_peer, "Leader election & log replication", "TCP (ports 2888, 3888)")
+Rel(quorum_peer, data_tree, "Synchronizes replicated state")
+Rel(snapshot_store, data_tree, "Persists/Restores state")
+Rel(txn_log, data_tree, "Replays on recovery")
+Rel(client, admin_server, "Monitors/Administers", "HTTP (port 8080)")
+Rel(admin_server, zk_server, "Queries server state")
+Rel(zk_server, metrics_provider, "Publishes metrics")
+
+@enduml
+
+
+This C4 Container diagram represents the server-side architecture of Apache ZooKeeper based on the actual source code structure:
+
+Key Containers:
+
+1. ZooKeeper Server - The main server component handling client operations
+2. Quorum Peer - Manages distributed consensus using FastLeaderElection and ZAB protocol (Leader/Follower/Observer roles)
+3. DataTree - In-memory hierarchical data structure storing all znodes
+4. Transaction Log - Persistent write-ahead log (FileTxnLog) for durability
+5. Snapshot Store - Periodic snapshots (FileSnap) for efficient recovery
+6. Request Processor Chain - Multi-stage pipeline processing requests
+7. Connection Factory - Network layer managing client connections (NIO or Netty)
+8. Session Tracker - Manages client session lifecycle and expiration
+9. Admin Server - HTTP-based administration interface (Jetty)
+10. Metrics Provider - Monitoring integration (Prometheus/JMX)
+
+The diagram correctly represents the C4 Container abstraction level, showing deployable/runnable units and their interactions within the ZooKeeper ensemble.

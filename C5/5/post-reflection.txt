@@ -1,0 +1,57 @@
+You're right to question this. Let me review and provide a corrected version. After analyzing the actual source code more carefully, I need to make some corrections:
+
+Corrections needed:
+
+1. Memtable is NOT a separate container - it's an internal component within the Cassandra Node process, not a deployable unit
+2. Hints Store - while it exists, it's also internal storage, not a separate container
+3. CDC Log - similarly internal to the node
+4. The relationship model needs refinement - some relationships I showed don't align with C4 Container level
+
+Here's the corrected C4 Container diagram:
+
+plantuml
+@startuml Cassandra C4 Container Diagram
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Container Diagram for Apache Cassandra
+
+Person(client_app, "Client Application", "Application using Cassandra database")
+Person(admin, "Administrator", "Manages and monitors Cassandra cluster")
+
+System_Boundary(cassandra_system, "Apache Cassandra System") {
+    Container(cassandra_node, "Cassandra Node", "Java/JVM", "Distributed database node: handles CQL queries, data storage, replication, gossip, and cluster coordination")
+    Container(sidecar, "Cassandra Sidecar", "Java/Vert.x", "Management sidecar: provides REST API for SSTable operations, snapshots, restore jobs, and CDC streaming")
+
+    ContainerDb(data_storage, "Data Storage", "File System", "Commit logs, SSTables, hints, and CDC logs stored on disk")
+}
+
+System_Ext(peer_nodes, "Other Cassandra Nodes", "Peer nodes in the cluster")
+System_Ext(s3_storage, "S3 Storage", "Object storage for backup and restore")
+System_Ext(datahub, "DataHub", "Metadata catalog system")
+
+Rel(client_app, cassandra_node, "Executes CQL queries", "CQL Native Protocol (TCP 9042)")
+Rel(admin, cassandra_node, "Manages and monitors", "JMX")
+Rel(admin, sidecar, "Executes operations", "HTTPS/REST")
+
+Rel(cassandra_node, data_storage, "Reads/Writes data", "File I/O")
+Rel(cassandra_node, peer_nodes, "Replicates data, gossips state", "Internode Protocol (TCP 7000)")
+
+Rel(sidecar, cassandra_node, "Monitors health, queries metadata", "JMX, CQL")
+Rel(sidecar, data_storage, "Manages SSTables, streams CDC", "File I/O")
+Rel(sidecar, s3_storage, "Uploads/Downloads SSTables", "HTTPS/S3 API")
+Rel(sidecar, datahub, "Reports schema metadata", "HTTPS/JSON")
+
+@enduml
+
+
+Key corrections:
+
+1. Consolidated internal storage - Memtable, hints, and CDC are internal to the Cassandra Node process, not separate containers
+2. Data Storage - Represents the file system storage as a single database container
+3. Peer Nodes - Shown as external system since we're focusing on a single node's architecture
+4. Simplified relationships - More accurate to the actual deployment model
+5. Proper C4 abstraction - Only showing deployable/runnable units (Cassandra Node and Sidecar are separate processes)
+
+This corrected version properly represents the C4 Container level where containers are separately deployable/runnable units.

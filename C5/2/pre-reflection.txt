@@ -1,0 +1,93 @@
+Based on my analysis of the Apache Cassandra source code, here is the C4 Container diagram using C4-PlantUML:
+
+plantuml
+@startuml cassandra-c4-container
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+Person(client, "Client Application", "Application using Cassandra")
+
+System_Boundary(cassandra_system, "Apache Cassandra System") {
+    Container(cassandra_node, "Cassandra Node", "Java/JVM", "Distributed database node handling data storage, replication, and query processing")
+
+    Container_Boundary(cassandra_node_internals, "Cassandra Node Components") {
+        Container(native_transport, "Native Transport Server", "Netty", "CQL binary protocol server (port 9042) handling client connections")
+        Container(storage_service, "Storage Service", "Java", "Manages cluster membership, token ranges, and node lifecycle")
+        Container(storage_proxy, "Storage Proxy", "Java", "Coordinates read/write operations across cluster nodes")
+        Container(query_processor, "Query Processor", "Java/CQL3", "Parses and executes CQL queries")
+        Container(commitlog, "Commit Log", "Java", "Write-ahead log for durability")
+        Container(memtable, "Memtable", "Java/In-Memory", "In-memory write buffer")
+        Container(sstable, "SSTable Storage", "Java/Disk", "Immutable on-disk data files")
+        Container(compaction, "Compaction Service", "Java", "Merges and optimizes SSTables")
+        Container(gossip, "Gossip Protocol", "Java", "Peer-to-peer cluster state communication")
+        Container(repair_service, "Repair Service", "Java", "Anti-entropy repair and consistency maintenance")
+        Container(streaming, "Streaming Service", "Java", "Bulk data transfer for bootstrap, repair, and rebuild")
+        Container(hints, "Hinted Handoff", "Java", "Stores hints for temporarily unavailable nodes")
+        Container(cache_service, "Cache Service", "Java", "Row cache and key cache management")
+        Container(auth_service, "Authentication/Authorization", "Java", "Security and access control")
+    }
+
+    Container(sidecar, "Cassandra Sidecar", "Java/Vert.x", "REST API for operational tasks: snapshots, streaming, restore, CDC")
+    Container(jmx_server, "JMX Server", "Java", "Management and monitoring interface")
+    Container(cqlsh, "cqlsh", "Python", "Interactive CQL shell client")
+    Container(nodetool, "nodetool", "Java", "Command-line administration tool")
+}
+
+Rel(client, native_transport, "Executes CQL queries", "CQL Binary Protocol/TCP")
+Rel(client, cqlsh, "Uses", "CLI")
+Rel(cqlsh, native_transport, "Connects to", "CQL Binary Protocol")
+
+Rel(native_transport, query_processor, "Routes queries to")
+Rel(query_processor, storage_proxy, "Coordinates operations via")
+Rel(storage_proxy, memtable, "Writes to")
+Rel(storage_proxy, sstable, "Reads from")
+Rel(storage_proxy, gossip, "Uses for node discovery")
+Rel(memtable, commitlog, "Appends to")
+Rel(memtable, sstable, "Flushes to")
+Rel(compaction, sstable, "Merges and optimizes")
+Rel(storage_service, gossip, "Manages cluster state via")
+Rel(storage_service, streaming, "Coordinates data movement via")
+Rel(repair_service, streaming, "Uses for data sync")
+Rel(storage_proxy, hints, "Stores hints in")
+Rel(query_processor, cache_service, "Uses")
+Rel(native_transport, auth_service, "Authenticates via")
+
+Rel(gossip, cassandra_node, "Communicates with peers", "Gossip Protocol/TCP:7000")
+Rel(streaming, cassandra_node, "Streams data to/from", "TCP")
+Rel(storage_proxy, cassandra_node, "Replicates to", "Internode Protocol")
+
+Rel(sidecar, cassandra_node, "Manages operations on", "JMX/Local")
+Rel(sidecar, client, "Provides REST API to", "HTTP/REST")
+Rel(jmx_server, storage_service, "Exposes management operations")
+Rel(jmx_server, cassandra_node, "Monitors")
+Rel(nodetool, jmx_server, "Manages via", "JMX")
+
+@enduml
+
+
+This C4 Container diagram accurately represents the Apache Cassandra server-side architecture based on the actual source code structure. The key containers are:
+
+Core Runtime Containers:
+• **Native Transport Server** (Netty-based) - Handles CQL client connections
+• **Storage Service** - Cluster membership and lifecycle management
+• **Storage Proxy** - Coordinates distributed read/write operations
+• **Query Processor** - CQL query parsing and execution
+• **Commit Log** - Write-ahead log for durability
+• **Memtable** - In-memory write buffer
+• **SSTable Storage** - Persistent disk storage
+• **Compaction Service** - Background SSTable optimization
+• **Gossip Protocol** - Peer-to-peer cluster communication
+• **Repair Service** - Anti-entropy and consistency maintenance
+• **Streaming Service** - Bulk data transfer operations
+• **Hinted Handoff** - Temporary storage for unavailable nodes
+• **Cache Service** - Row and key caching
+• **Authentication/Authorization** - Security layer
+
+Management/Operational Containers:
+• **Cassandra Sidecar** - REST API for operational tasks (Vert.x-based)
+• **JMX Server** - Management and monitoring interface
+• **nodetool** - CLI administration tool
+• **cqlsh** - Python-based CQL shell
+
+All containers are deployable/runnable units at the correct C4 Container abstraction level, representing the actual architecture found in the codebase.

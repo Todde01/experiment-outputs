@@ -1,0 +1,58 @@
+You're right to question this. Let me review my diagram critically.
+
+  Issues I found:
+
+  1. Admin Server - I showed it as a separate container, but it's actually an embedded Jetty server running inside the same JVM process as the ZooKeeper Server. It's not a separately deployable unit.
+  2. Metrics Provider - Same issue - it's a pluggable component within the same JVM process, not a separate container.
+  3. Container definition - At the C4 Container level, containers should be separately deployable/runnable units. Both Admin Server and Metrics Provider run embedded in the ZooKeeper Server process.
+
+  Here's the corrected C4 Container diagram:
+
+  @startuml ZooKeeper-C4-Container
+  !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+  !define DEVICONS https://raw.githubusercontent.com/tupadr3/plantuml-icon-font-sprites/master/devicons
+  !include DEVICONS/java.puml
+
+  LAYOUT_WITH_LEGEND()
+
+  title C4 Container Diagram for Apache ZooKeeper (Server-Side Architecture)
+
+  Person(admin, "Administrator", "Manages and monitors ZooKeeper")
+  System_Ext(client, "ZooKeeper Client", "Applications using ZooKeeper for coordination")
+  System_Ext(monitoring, "Monitoring System", "Prometheus or other monitoring tools")
+  System_Ext(quorum_peer, "Other Quorum Members", "Other ZooKeeper servers in the ensemble")
+
+  System_Boundary(zk_system, "ZooKeeper Server") {
+      Container(zk_server, "ZooKeeper Server", "Java, JVM Process", "Core coordination server running as single JVM process. Contains: QuorumPeer (Leader/Follower/Observer), Request Processing Pipeline, ZKDatabase, DataTree, Session/Watch Management, Auth Providers, embedded Admin Server (Jetty HTTP), and optional Metrics Provider. Entry points: QuorumPeerMain (quorum mode) or ZooKeeperServerMain (standalone mode)", $sprite="java")
+
+      ContainerDb(txn_log, "Transaction Log", "File System (dataLogDir)", "Write-ahead log storing all state-changing operations sequentially in log.<zxid> files. Provides durability and recovery")
+
+      ContainerDb(snapshot, "Snapshot Storage", "File System (dataDir)", "Periodic full snapshots of the data tree in snapshot.<zxid> files. Enables fast recovery. Also stores myid file for server identity")
+  }
+
+  Rel(client, zk_server, "Connects to", "TCP (custom binary protocol), Jute serialization, NIO/Netty, port 2181")
+  Rel(admin, zk_server, "Manages via", "HTTP/HTTPS to embedded Admin Server, port 8080")
+  Rel(monitoring, zk_server, "Scrapes metrics", "HTTP from embedded Metrics Provider or Admin Server")
+
+  Rel(zk_server, txn_log, "Writes transactions", "SyncRequestProcessor → FileTxnLog, sequential append")
+  Rel(zk_server, snapshot, "Writes snapshots", "Periodic via FileSnap based on txn count threshold")
+  Rel(txn_log, zk_server, "Replays on startup", "Transaction log replay for recovery")
+  Rel(snapshot, zk_server, "Loads on startup", "Restores DataTree state")
+
+  Rel_U(zk_server, quorum_peer, "Coordinates consensus", "ZAB Protocol: Leader election (FastLeaderElection), Proposals, Commits, ACKs via QuorumCnxManager")
+  Rel_D(quorum_peer, zk_server, "Replicates state", "Transaction synchronization, follower/observer updates")
+
+  SHOW_LEGEND()
+  @enduml
+
+  Key corrections:
+
+  1. Single ZooKeeper Server Container - Now correctly shows one JVM process containing all embedded components (Admin Server, Metrics Provider, core server logic)
+  2. Removed separate Admin Server container - Now mentioned in the ZooKeeper Server description as "embedded Admin Server (Jetty HTTP)"
+  3. Removed separate Metrics Provider container - Now mentioned as "optional Metrics Provider" within the server
+  4. Clearer storage descriptions - Added directory names (dataLogDir, dataDir) and file patterns
+  5. More accurate relationships - Admin and monitoring interactions now point to the single server container
+  6. Better protocol details - Added port numbers and more specific protocol information
+
+  This corrected diagram properly adheres to the C4 Container level abstraction, showing only separately deployable units (the ZooKeeper Server JVM and the file storage) rather than embedded components.

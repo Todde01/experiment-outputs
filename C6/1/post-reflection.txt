@@ -1,0 +1,58 @@
+You're right to question this. After reviewing my diagram, I see several issues with the C4 Container level abstraction. Let me provide a corrected version:
+
+plantuml
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Container Diagram for Apache ZooKeeper
+
+Person(client, "Client Application", "Application using ZooKeeper for coordination")
+
+System_Boundary(zk_ensemble, "ZooKeeper Ensemble") {
+    Container(leader, "Leader Server", "Java/QuorumPeer", "Processes writes, coordinates replication, manages quorum consensus")
+    Container(follower1, "Follower Server", "Java/QuorumPeer", "Handles reads, forwards writes to leader, participates in quorum voting")
+    Container(follower2, "Follower Server", "Java/QuorumPeer", "Handles reads, forwards writes to leader, participates in quorum voting")
+    Container(observer, "Observer Server", "Java/QuorumPeer", "Handles reads, forwards writes to leader, does not vote in quorum")
+
+    ContainerDb(leader_storage, "Transaction Log & Snapshots", "File System", "Persists transaction logs and periodic snapshots")
+    ContainerDb(follower1_storage, "Transaction Log & Snapshots", "File System", "Persists transaction logs and periodic snapshots")
+    ContainerDb(follower2_storage, "Transaction Log & Snapshots", "File System", "Persists transaction logs and periodic snapshots")
+    ContainerDb(observer_storage, "Transaction Log & Snapshots", "File System", "Persists transaction logs and periodic snapshots")
+}
+
+Container(admin_server, "Admin Server", "Java/Jetty", "Provides HTTP REST API for monitoring and administration")
+
+Rel(client, leader, "Read/Write requests", "TCP (2181)")
+Rel(client, follower1, "Read requests", "TCP (2181)")
+Rel(client, follower2, "Read requests", "TCP (2181)")
+Rel(client, observer, "Read requests", "TCP (2181)")
+
+Rel(leader, follower1, "Proposes transactions", "Quorum Protocol (2888)")
+Rel(leader, follower2, "Proposes transactions", "Quorum Protocol (2888)")
+Rel(leader, observer, "Proposes transactions", "Quorum Protocol (2888)")
+
+Rel(follower1, leader, "Forwards writes, votes, election", "Quorum Protocol (3888)")
+Rel(follower2, leader, "Forwards writes, votes, election", "Quorum Protocol (3888)")
+Rel(observer, leader, "Forwards writes", "Quorum Protocol (3888)")
+
+Rel(leader, leader_storage, "Persists to")
+Rel(follower1, follower1_storage, "Persists to")
+Rel(follower2, follower2_storage, "Persists to")
+Rel(observer, observer_storage, "Persists to")
+
+Rel(client, admin_server, "Monitors", "HTTP (8080)")
+Rel(admin_server, leader, "Queries")
+
+@enduml
+
+
+Key corrections:
+1. Removed internal components - At the C4 Container level, internal components like RequestProcessor, DataTree, SessionTracker are component-level details, not containers
+2. Each server is a deployable container - Leader, Follower, Observer are separate runtime processes
+3. Storage per server - Each server has its own storage (transaction logs and snapshots)
+4. Simplified relationships - Focused on inter-container communication
+5. Admin Server as separate container - It's a distinct deployable component (can be disabled)
+
+This correctly represents ZooKeeper at the Container level: deployable/runnable units and their interactions.

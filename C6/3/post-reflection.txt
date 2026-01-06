@@ -1,0 +1,59 @@
+You're right to question this. After reviewing my diagram, I see several issues with the C4 Container abstraction level. Let me provide a corrected version:
+
+plantuml
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Container Diagram for Apache ZooKeeper
+
+Person(client, "Client Application", "Application using ZooKeeper for coordination")
+
+System_Boundary(zk_ensemble, "ZooKeeper Ensemble") {
+    Container(leader_server, "Leader Server", "Java/JVM", "ZooKeeper server instance elected as leader, processes writes and coordinates replication")
+    Container(follower_server1, "Follower Server", "Java/JVM", "ZooKeeper server instance, replicates state, serves reads, participates in quorum")
+    Container(follower_server2, "Follower Server", "Java/JVM", "ZooKeeper server instance, replicates state, serves reads, participates in quorum")
+    Container(observer_server, "Observer Server", "Java/JVM", "ZooKeeper server instance, replicates state, serves reads, no voting")
+
+    ContainerDb(leader_storage, "Data Storage", "File System", "Transaction logs and snapshots for leader")
+    ContainerDb(follower1_storage, "Data Storage", "File System", "Transaction logs and snapshots for follower")
+    ContainerDb(follower2_storage, "Data Storage", "File System", "Transaction logs and snapshots for follower")
+    ContainerDb(observer_storage, "Data Storage", "File System", "Transaction logs and snapshots for observer")
+}
+
+Container(admin_server, "Admin Server", "Java/Jetty", "Embedded HTTP server providing REST API for monitoring and commands")
+
+Rel(client, leader_server, "Read/Write requests", "TCP:2181")
+Rel(client, follower_server1, "Read requests", "TCP:2181")
+Rel(client, follower_server2, "Read requests", "TCP:2181")
+Rel(client, observer_server, "Read requests", "TCP:2181")
+
+Rel(leader_server, follower_server1, "Replicates transactions", "TCP:2888")
+Rel(leader_server, follower_server2, "Replicates transactions", "TCP:2888")
+Rel(leader_server, observer_server, "Replicates transactions", "TCP:2888")
+
+Rel(follower_server1, leader_server, "Forwards writes, election", "TCP:3888")
+Rel(follower_server2, leader_server, "Forwards writes, election", "TCP:3888")
+Rel(observer_server, leader_server, "Forwards writes", "TCP:2888")
+
+Rel(leader_server, leader_storage, "Persists transactions")
+Rel(follower_server1, follower1_storage, "Persists transactions")
+Rel(follower_server2, follower2_storage, "Persists transactions")
+Rel(observer_server, observer_storage, "Persists transactions")
+
+Rel(admin_server, leader_server, "Embedded in")
+Rel(client, admin_server, "Monitoring", "HTTP:8080")
+
+@enduml
+
+
+Key corrections:
+
+1. Each server is a single deployable container - not separated into internal components (those are code-level, not container-level)
+2. Storage is per-server - each server has its own transaction log and snapshot files
+3. Admin Server is embedded - it runs within each ZooKeeper server process, not as a separate deployable
+4. Removed internal components - DataTree, Request Processors, Session Tracker, etc. are internal classes/libraries, not separate containers
+5. Correct abstraction - containers are independently deployable/runnable units (JVM processes and databases)
+
+This properly represents the C4 Container level where each ZooKeeper server instance is a single deployable Java application with its own storage.

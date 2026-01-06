@@ -1,0 +1,57 @@
+Based on my analysis of the Cassandra source code structure, here's a C4 Container diagram in PlantUML format:
+
+plantuml
+@startuml cassandra-c4-container
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+Person(client, "Client Application", "Application using Cassandra for data storage")
+Person(admin, "Administrator", "Manages and monitors Cassandra cluster")
+
+System_Boundary(cassandra, "Apache Cassandra Distributed Database") {
+    Container(server, "Cassandra Server", "Java/JVM", "Main database server process handling distributed storage, queries, and cluster coordination")
+    Container(sidecar, "Cassandra Sidecar", "Java/Vert.x", "Companion REST API service for operational tasks, backups, and management operations")
+    ContainerDb(storage, "Data Storage", "SSTables/Commit Log", "Persistent storage on disk for data files and write-ahead log")
+}
+
+System_Ext(monitoring, "Monitoring Tools", "Collects metrics and health data via JMX")
+
+Rel(client, server, "Executes CQL queries", "CQL Native Protocol (port 9042)")
+Rel(admin, sidecar, "Performs operations", "REST/HTTP")
+Rel(admin, server, "Manages cluster", "JMX/nodetool")
+Rel(server, storage, "Reads/writes data", "File I/O")
+Rel(sidecar, server, "Invokes operations", "JMX")
+Rel(sidecar, storage, "Direct file access", "File I/O")
+Rel(monitoring, server, "Collects metrics", "JMX")
+Rel(server, server, "Inter-node communication", "Gossip Protocol (port 7000)")
+
+note right of server
+  **Key Internal Subsystems:**
+  • CQL Transport (transport/)
+  • Storage Engine (db/)
+  • Cluster Coordination (gms/, tcm/)
+  • Replication (service/, locator/)
+  • Repair (repair/)
+  • Streaming (streaming/)
+  • Commit Log (db/commitlog/)
+  • Compaction (db/compaction/)
+end note
+
+@enduml
+
+
+Key Containers Identified:
+
+1. Cassandra Server - The main deployable unit containing all core database functionality (storage, query processing, replication, cluster coordination)
+
+2. Cassandra Sidecar - A separate deployable service providing REST APIs for operational tasks (found in cassandra-sidecar/ directory)
+
+3. Data Storage - The persistent storage layer (SSTables, commit logs, hints)
+
+External Systems:
+• Client applications connecting via CQL
+• Administrators using management tools
+• Monitoring systems collecting JMX metrics
+
+The diagram focuses on the runtime/deployable containers as per C4 Container level abstraction, with a note indicating the major internal subsystems within the server for context.

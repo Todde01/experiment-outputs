@@ -1,0 +1,70 @@
+You're right to question this. Upon reflection, I made a significant error in my abstraction level.
+
+  The issue: I incorrectly treated internal services (Native Transport, Storage Engine, Gossip, etc.) as separate containers when they are actually all components within a single Java process (CassandraDaemon).
+   At the C4 Container level, a container must be a separately runnable/deployable unit, not internal libraries or services.
+
+  Here is the corrected C4 Container diagram:
+
+  @startuml Cassandra_Container_Diagram
+  !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+  LAYOUT_WITH_LEGEND()
+
+  title Container Diagram for Apache Cassandra Distributed Database System
+
+  Person(client_app, "Client Application", "Application that needs to store and retrieve data")
+  Person(admin, "Database Administrator", "Manages and monitors the Cassandra cluster")
+
+  System_Boundary(cassandra_cluster, "Apache Cassandra Cluster") {
+
+      Container(node1, "Cassandra Node 1", "Java 11/17, Netty", "Single JVM process (CassandraDaemon) that handles CQL queries (port 9042), coordinates distributed reads/writes, manages storage (CommitLog, Memtables, SSTables), communicates with other nodes (port 7000), and exposes JMX metrics (port 7199).")
+      ContainerDb(storage1, "Local Data Storage 1", "File System", "Stores SSTables (sorted data files), CommitLog segments, hints, and index files on local disk.")
+
+      Container(node2, "Cassandra Node 2", "Java 11/17, Netty", "Single JVM process handling all Cassandra operations for this node.")
+      ContainerDb(storage2, "Local Data Storage 2", "File System", "Local disk storage for this node's data.")
+
+      Container(node3, "Cassandra Node N", "Java 11/17, Netty", "Single JVM process handling all Cassandra operations for this node.")
+      ContainerDb(storage3, "Local Data Storage N", "File System", "Local disk storage for this node's data.")
+  }
+
+  Container(nodetool, "nodetool", "Java, JMX", "Command-line administrative tool for cluster management operations.")
+  Container(cqlsh, "cqlsh", "Python", "Interactive CQL shell client for executing queries and DDL commands.")
+  Container(sstable_tools, "SSTable Utilities", "Java", "Command-line tools (sstableloader, sstablescrub, etc.) for SSTable maintenance and bulk loading.")
+
+  Rel(client_app, node1, "Executes CQL queries", "CQL/Native Protocol, TCP port 9042")
+  Rel(client_app, node2, "Executes CQL queries", "CQL/Native Protocol, TCP port 9042")
+  Rel(client_app, node3, "Executes CQL queries", "CQL/Native Protocol, TCP port 9042")
+
+  Rel(node1, storage1, "Reads from and writes to", "File I/O")
+  Rel(node2, storage2, "Reads from and writes to", "File I/O")
+  Rel(node3, storage3, "Reads from and writes to", "File I/O")
+
+  Rel(node1, node2, "Replicates data, gossips cluster state, streams data", "Custom binary protocol, TCP port 7000")
+  Rel(node1, node3, "Replicates data, gossips cluster state, streams data", "Custom binary protocol, TCP port 7000")
+  Rel(node2, node3, "Replicates data, gossips cluster state, streams data", "Custom binary protocol, TCP port 7000")
+
+  Rel(admin, nodetool, "Executes administrative commands")
+  Rel(admin, cqlsh, "Executes CQL queries and schema changes")
+  Rel(admin, sstable_tools, "Performs SSTable maintenance")
+
+  Rel(nodetool, node1, "Manages and monitors", "JMX, TCP port 7199")
+  Rel(nodetool, node2, "Manages and monitors", "JMX, TCP port 7199")
+  Rel(nodetool, node3, "Manages and monitors", "JMX, TCP port 7199")
+
+  Rel(cqlsh, node1, "Executes CQL commands", "CQL/Native Protocol, TCP port 9042")
+
+  Rel(sstable_tools, storage1, "Reads/writes SSTable files directly", "File I/O")
+
+  @enduml
+
+  Key corrections:
+
+  1. Each Cassandra Node is ONE container - a single deployable Java process, not 7 separate containers
+  2. Proper container abstraction - Only showing separately runnable/deployable units:
+    - Cassandra Node processes (CassandraDaemon JVM)
+    - File system storage (persistent data)
+    - Administrative tools (nodetool, cqlsh, SSTable utilities as separate executables)
+  3. Internal services like Native Transport, StorageProxy, Gossip, MessagingService are now correctly described as internal capabilities within each node container, not separate containers
+  4. Simplified relationships showing the essential inter-container communication
+
+  This is now a proper C4 Container-level diagram with the correct abstraction level.

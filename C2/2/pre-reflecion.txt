@@ -1,0 +1,24 @@
+@startuml
+  !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+  LAYOUT_WITH_LEGEND()
+
+  Person_Ext(client, "ZooKeeper Clients", "Applications using the ZooKeeper client libraries")
+  Person_Ext(adminUser, "Ops/Administrator", "Operates the cluster via admin HTTP commands")
+  System_Ext(monitor, "Monitoring/Prometheus", "Scrapes exported metrics")
+
+  System_Boundary(ensemble, "ZooKeeper Ensemble") {
+    Container(server, "ZooKeeper Server Node", "Java process (QuorumPeerMain/ZooKeeperServer from zookeeper-server)", "Accepts client connections via NIOServerCnxnFactory or NettyServerCnxnFactory; runs leader/follower roles, request processors, watches, and session tracking.")
+    ContainerDb(storage, "DataDir & TxnLog", "Filesystem (FileTxnSnapLog/ZKDatabase)", "Persists transaction logs and snapshots for recovery and sync.")
+    Container(admin, "AdminServer", "Embedded Jetty (server.admin)", "Runs /commands endpoints backed by ZooKeeperServer state for health/config inspection.")
+    Container(metrics, "Metrics Provider", "Pluggable SPI (e.g., PrometheusMetricsProvider)", "Collects ServerMetrics and serves /metrics via Jetty servlet (HTTP/HTTPS).")
+  }
+  Container_Ext(peers, "Other ZooKeeper Nodes", "QuorumPeer/Learner/Leader roles", "Cluster peers participating in Zab replication and leader election")
+
+  Rel(client, server, "Maintains sessions, reads/writes znodes", "TCP clientPort/secureClientPort")
+  Rel(adminUser, admin, "Issues admin commands", "HTTP(S)")
+  Rel(admin, server, "Invokes commands against ZooKeeperServer state")
+  Rel(server, peers, "Replicates proposals & syncs state", "Quorum protocol (FastLeaderElection/Zab)")
+  Rel(server, storage, "Stores and loads snapshots + txn logs")
+  Rel(server, metrics, "Publishes server metrics", "MetricsProvider SPI")
+  Rel(monitor, metrics, "Scrapes runtime metrics", "HTTP(S)")
+  @enduml

@@ -1,0 +1,59 @@
+You're right to question this. Let me review my diagram critically.
+
+  Issues I found:
+
+  1. Admin Server - I showed this as a separate container, but it's actually an embedded Jetty server running within the ZooKeeper Server JVM process. It's not a separately deployable unit, so it shouldn't be a
+   separate container at the C4 Container level.
+  2. Metrics Provider - Same issue. This is a pluggable component that runs in-process within the ZooKeeper Server, not a separate deployable unit.
+
+  At the C4 Container level, containers should be deployable/runnable units. Both Admin Server and Metrics Provider are internal components of the ZooKeeper Server process.
+
+  Corrected C4 Container Diagram:
+
+  @startuml ZooKeeper C4 Container Diagram
+  !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+  LAYOUT_WITH_LEGEND()
+
+  title Container Diagram for Apache ZooKeeper
+
+  Person(client_app, "Client Application", "Application using ZooKeeper for coordination, configuration, or distributed synchronization")
+
+  Person(ops, "Operations/Monitoring", "System administrators and monitoring tools")
+
+  System_Boundary(zk_system, "Apache ZooKeeper Ensemble") {
+      Container(zk_server, "ZooKeeper Server Node", "Java/JVM", "Core server process that maintains in-memory data tree, handles client requests, participates in quorum consensus (Leader/Follower/Observer).Includes embedded Admin HTTP server (Jetty), metrics exporters, session management, and request processing pipeline")
+
+      ContainerDb(txn_log, "Transaction Log", "File System (Write-Ahead Log)", "Sequential append-only log of all state-changing operations in dataLogDir, provides durability and recovery capability")
+
+      ContainerDb(snapshot, "Snapshot Storage", "File System (Serialized State)", "Periodic full snapshots of in-memory data tree in dataDir, enables faster recovery by checkpointing state")
+  }
+
+  System_Ext(other_servers, "Other ZooKeeper Servers", "Other nodes in the ensemble for quorum-based consensus using ZAB protocol")
+
+  System_Ext(monitoring, "Monitoring System", "Prometheus, Grafana, or JMX-based monitoring tools")
+
+  Rel(client_app, zk_server, "Reads/writes znodes, creates watches, manages sessions", "TCP/Custom Binary Protocol (Jute) on port 2181")
+
+  Rel(ops, zk_server, "Queries status, executes admin commands, scrapes metrics", "HTTP/REST on port 8080, JMX, Prometheus on port 7000")
+
+  Rel(zk_server, txn_log, "Appends transactions before commit", "File I/O (Sequential Writes)")
+
+  Rel(zk_server, snapshot, "Writes periodic snapshots, reads during startup/recovery", "File I/O")
+
+  Rel_L(zk_server, other_servers, "Leader election, transaction proposals, follower synchronization", "TCP/Quorum Protocol on ports 2888 (election), 3888 (quorum)")
+
+  Rel(monitoring, zk_server, "Collects metrics and health data", "HTTP, JMX, Prometheus")
+
+  SHOW_LEGEND()
+
+  @enduml
+
+  Key Corrections:
+
+  1. Removed Admin Server as separate container - Now described as embedded component within ZooKeeper Server Node
+  2. Removed Metrics Provider as separate container - Now described as part of the server's capabilities
+  3. Simplified relationships - Operations and monitoring interact directly with the ZooKeeper Server Node through its various interfaces (HTTP admin API, JMX, Prometheus endpoint)
+  4. Kept Transaction Log and Snapshot Storage separate - They can be configured to use different directories (dataLogDir vs dataDir) and serve distinct purposes in the persistence strategy
+
+  This correctly represents the deployable units: one JVM process (ZooKeeper Server Node) with two file-based storage mechanisms.

@@ -1,0 +1,53 @@
+You're right to question this. After reviewing my analysis more carefully, I need to make corrections. The diagram has some issues with the C4 Container level abstraction - some components I listed are not
+truly separate deployable/runnable units but rather internal modules within the same process.
+
+Here's the corrected C4 Container diagram:
+
+plantuml
+@startuml Cassandra C4 Container Diagram
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Container Diagram for Apache Cassandra
+
+Person(client, "Client Application", "Application using Cassandra database")
+
+System_Boundary(cassandra, "Apache Cassandra Node") {
+    Container(cassandra_daemon, "Cassandra Daemon", "Java", "Main server process handling all database operations including storage, queries, and cluster coordination")
+
+    ContainerDb(commitlog_storage, "Commit Log Storage", "File System", "Sequential write-ahead log files for durability")
+
+    ContainerDb(sstable_storage, "SSTable Storage", "File System", "Immutable sorted string table files containing persisted data")
+
+    ContainerDb(cache_storage, "Off-Heap Cache", "Native Memory", "Key cache, row cache, and counter cache in off-heap memory")
+}
+
+System_Ext(other_nodes, "Other Cassandra Nodes", "Peer nodes in the cluster")
+
+Rel(client, cassandra_daemon, "Executes queries", "CQL Native Protocol/TCP 9042")
+Rel(client, cassandra_daemon, "Monitors/Manages", "JMX/TCP 7199")
+
+Rel(cassandra_daemon, commitlog_storage, "Appends writes to", "File I/O")
+Rel(cassandra_daemon, sstable_storage, "Reads/Writes", "File I/O")
+Rel(cassandra_daemon, cache_storage, "Caches data in", "Direct Memory Access")
+
+Rel(cassandra_daemon, other_nodes, "Replicates data, gossips state", "Internode Protocol/TCP 7000")
+Rel(other_nodes, cassandra_daemon, "Replicates data, gossips state", "Internode Protocol/TCP 7000")
+
+@enduml
+
+
+Key Corrections:
+
+1. Single Cassandra Daemon: At the C4 Container level, Cassandra runs as a single JVM process (CassandraDaemon). All the components I previously listed (Storage Service, Storage Proxy, Query Processor, Gossip,
+etc.) are internal modules within this single process, not separate containers.
+
+2. Storage Containers: The actual separate containers are:
+   • **Commit Log Storage**: Physical files on disk
+   • **SSTable Storage**: Physical data files on disk
+   • **Off-Heap Cache**: Native memory outside the JVM heap
+
+3. External Systems: Other Cassandra nodes are external systems that communicate via the internode protocol.
+
+This correctly represents the C4 Container level where containers are deployable/runnable units. Cassandra is a monolithic application that runs as one process per node, not a microservices architecture.

@@ -1,0 +1,120 @@
+Based on my comprehensive analysis of the Apache Cassandra codebase, here is the C4 Container diagram in C4-PlantUML format:
+
+  @startuml Cassandra_Container_Diagram
+  !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+  LAYOUT_WITH_LEGEND()
+
+  title Container Diagram for Apache Cassandra Distributed Database System
+
+  Person(client_app, "Client Application", "Application that needs to store and retrieve data")
+  Person(admin, "Database Administrator", "Manages and monitors the Cassandra cluster")
+
+  System_Boundary(cassandra_cluster, "Apache Cassandra Cluster") {
+
+      System_Boundary(node1, "Cassandra Node 1") {
+          Container(native_transport_1, "Native Transport Server", "Netty, Java", "Handles CQL client connections on port 9042. Processes queries and returns results.")
+
+          Container(coordination_1, "Request Coordination Service", "Java", "StorageProxy coordinates read/write operations across replicas. Handles consistency levels, read repair, and hinted handoff.")
+
+          Container(storage_engine_1, "Storage Engine", "Java, LZ4/Snappy", "Manages data persistence through CommitLog (write-ahead log), Memtables (in-memory), and SSTables (on-disk sorted files). Compaction Manager optimizes storage.")
+
+          Container(cache_service_1, "Cache Service", "Java, Caffeine", "Multi-layer caching: Key Cache, Row Cache, Counter Cache, and Chunk Cache for performance optimization.")
+
+          Container(internode_comm_1, "Inter-Node Communication", "Netty, Java", "MessagingService handles node-to-node communication on port 7000. Gossip protocol manages cluster membership and failure detection. StreamingService transfers data between nodes.")
+
+          Container(cluster_mgmt_1, "Cluster Management Service", "Java", "StorageService manages node lifecycle and cluster operations. ClusterMetadataService maintains transactional cluster metadata. Paxos Service enables lightweight transactions.")
+
+          Container(jmx_server_1, "JMX Management Server", "Java JMX", "Exposes management and monitoring interfaces on port 7199. Provides metrics and operational controls.")
+
+          ContainerDb(disk_storage_1, "Data Storage", "File System", "Stores SSTables, CommitLog segments, hints, and index files on local disk.")
+      }
+
+      System_Boundary(node2, "Cassandra Node 2") {
+          Container(native_transport_2, "Native Transport Server", "Netty, Java", "Handles CQL client connections on port 9042")
+          Container(coordination_2, "Request Coordination Service", "Java", "Coordinates distributed operations")
+          Container(storage_engine_2, "Storage Engine", "Java, LZ4/Snappy", "Manages CommitLog, Memtables, SSTables")
+          Container(cache_service_2, "Cache Service", "Java, Caffeine", "Multi-layer caching")
+          Container(internode_comm_2, "Inter-Node Communication", "Netty, Java", "Gossip, Messaging, Streaming")
+          Container(cluster_mgmt_2, "Cluster Management Service", "Java", "Node lifecycle and metadata")
+          Container(jmx_server_2, "JMX Management Server", "Java JMX", "Management and monitoring")
+          ContainerDb(disk_storage_2, "Data Storage", "File System", "Local disk storage")
+      }
+
+      System_Boundary(node3, "Cassandra Node N") {
+          Container(native_transport_n, "Native Transport Server", "Netty, Java", "Handles CQL client connections on port 9042")
+          Container(coordination_n, "Request Coordination Service", "Java", "Coordinates distributed operations")
+          Container(storage_engine_n, "Storage Engine", "Java, LZ4/Snappy", "Manages CommitLog, Memtables, SSTables")
+          Container(cache_service_n, "Cache Service", "Java, Caffeine", "Multi-layer caching")
+          Container(internode_comm_n, "Inter-Node Communication", "Netty, Java", "Gossip, Messaging, Streaming")
+          Container(cluster_mgmt_n, "Cluster Management Service", "Java", "Node lifecycle and metadata")
+          Container(jmx_server_n, "JMX Management Server", "Java JMX", "Management and monitoring")
+          ContainerDb(disk_storage_n, "Data Storage", "File System", "Local disk storage")
+      }
+  }
+
+  System_Ext(admin_tools, "Administrative Tools", "nodetool, cqlsh, sstable utilities")
+
+  Rel(client_app, native_transport_1, "Executes CQL queries", "CQL/Native Protocol, TCP port 9042")
+  Rel(client_app, native_transport_2, "Executes CQL queries", "CQL/Native Protocol, TCP port 9042")
+  Rel(client_app, native_transport_n, "Executes CQL queries", "CQL/Native Protocol, TCP port 9042")
+
+  Rel(native_transport_1, coordination_1, "Routes requests to")
+  Rel(native_transport_2, coordination_2, "Routes requests to")
+  Rel(native_transport_n, coordination_n, "Routes requests to")
+
+  Rel(coordination_1, cache_service_1, "Checks cache before read")
+  Rel(coordination_1, storage_engine_1, "Reads/writes data")
+  Rel(coordination_1, internode_comm_1, "Coordinates with replicas")
+
+  Rel(coordination_2, cache_service_2, "Checks cache before read")
+  Rel(coordination_2, storage_engine_2, "Reads/writes data")
+  Rel(coordination_2, internode_comm_2, "Coordinates with replicas")
+
+  Rel(coordination_n, cache_service_n, "Checks cache before read")
+  Rel(coordination_n, storage_engine_n, "Reads/writes data")
+  Rel(coordination_n, internode_comm_n, "Coordinates with replicas")
+
+  Rel(storage_engine_1, disk_storage_1, "Persists to/reads from")
+  Rel(storage_engine_2, disk_storage_2, "Persists to/reads from")
+  Rel(storage_engine_n, disk_storage_n, "Persists to/reads from")
+
+  Rel(internode_comm_1, internode_comm_2, "Gossip, replication, streaming", "TCP port 7000")
+  Rel(internode_comm_1, internode_comm_n, "Gossip, replication, streaming", "TCP port 7000")
+  Rel(internode_comm_2, internode_comm_n, "Gossip, replication, streaming", "TCP port 7000")
+
+  Rel(cluster_mgmt_1, internode_comm_1, "Uses for cluster coordination")
+  Rel(cluster_mgmt_2, internode_comm_2, "Uses for cluster coordination")
+  Rel(cluster_mgmt_n, internode_comm_n, "Uses for cluster coordination")
+
+  Rel(cluster_mgmt_1, storage_engine_1, "Manages schema and metadata")
+  Rel(cluster_mgmt_2, storage_engine_2, "Manages schema and metadata")
+  Rel(cluster_mgmt_n, storage_engine_n, "Manages schema and metadata")
+
+  Rel(admin, jmx_server_1, "Monitors and manages", "JMX, TCP port 7199")
+  Rel(admin, jmx_server_2, "Monitors and manages", "JMX, TCP port 7199")
+  Rel(admin, jmx_server_n, "Monitors and manages", "JMX, TCP port 7199")
+
+  Rel(admin, admin_tools, "Uses")
+  Rel(admin_tools, jmx_server_1, "Executes commands via", "JMX")
+  Rel(admin_tools, native_transport_1, "Executes CQL via cqlsh", "CQL/Native Protocol")
+
+  @enduml
+
+  This C4 Container diagram accurately represents Apache Cassandra's architecture based on the actual source code analysis. The key aspects:
+
+  Container-level abstraction: Each container represents a deployable/runnable runtime component within Cassandra nodes.
+
+  Main containers per node:
+  - Native Transport Server - CQL client interface (port 9042)
+  - Request Coordination Service - StorageProxy handling distributed operations
+  - Storage Engine - CommitLog, Memtables, SSTables, and Compaction
+  - Cache Service - Multi-layer caching system
+  - Inter-Node Communication - MessagingService, Gossip, and Streaming
+  - Cluster Management Service - Node lifecycle and metadata management
+  - JMX Management Server - Monitoring and administration (port 7199)
+  - Data Storage - Persistent file system storage
+
+  External actors: Client applications and administrators treated as external to the system, as requested.
+
+  Peer-to-peer architecture: Shows multiple nodes with identical internal structure, reflecting Cassandra's masterless design where nodes communicate via port 7000.

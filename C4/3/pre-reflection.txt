@@ -1,0 +1,51 @@
+Based on my comprehensive analysis of the ZooKeeper codebase, here is the C4 container diagram using C4-PlantUML:
+
+  @startuml ZooKeeper C4 Container Diagram
+  !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+  !define DEVICONS https://raw.githubusercontent.com/tupadr3/plantuml-icon-font-sprites/master/devicons
+  !include DEVICONS/java.puml
+
+  LAYOUT_WITH_LEGEND()
+
+  title Container Diagram for Apache ZooKeeper
+
+  Person(client, "Client Application", "Application that needs coordination services")
+  Person(admin, "Administrator", "Manages and monitors ZooKeeper cluster")
+
+  System_Boundary(zk_system, "Apache ZooKeeper") {
+      Container(zk_server, "ZooKeeper Server", "Java, Netty/NIO", "Main server process providing distributed coordination. Runs in Standalone or Quorum mode with roles: Leader, Follower, Observer", $sprite="java")
+
+      Container(admin_server, "Admin Server", "Java, Jetty", "Embedded HTTP server providing REST API for monitoring and management commands", $sprite="java")
+
+      ContainerDb(file_storage, "File System Storage", "File System", "Stores transaction logs (dataLogDir) and periodic snapshots (dataDir) for durability and recovery")
+
+      Container(metrics_server, "Prometheus Metrics Server", "Java, Jetty, Prometheus", "Optional HTTP endpoint exposing Prometheus-formatted metrics (when PrometheusMetricsProvider is configured)", $sprite="java")
+  }
+
+  System_Ext(other_zk_servers, "Other ZooKeeper Servers", "Peer servers in the ensemble for quorum-based replication")
+
+  Rel(client, zk_server, "Read/Write requests, Watches", "TCP (Jute Protocol), Port 2181, TLS optional")
+  Rel(admin, admin_server, "Management commands, Monitoring", "HTTP/HTTPS, Port 8080")
+  Rel(admin, metrics_server, "Pull metrics", "HTTP, Port 7000")
+
+  Rel(zk_server, file_storage, "Writes transaction logs, Snapshots data tree, Reads on recovery", "File I/O")
+  Rel(zk_server, admin_server, "Exposes server state and commands", "In-process")
+  Rel(zk_server, metrics_server, "Publishes metrics", "In-process")
+
+  Rel_Neighbor(zk_server, other_zk_servers, "Leader election (FastLeaderElection), Proposal/Commit messages, Sync", "TCP (QuorumCnxManager), Port 2888/3888")
+
+  SHOW_LEGEND()
+
+  @enduml
+
+  Key Architectural Insights:
+
+  1. ZooKeeper Server - The main deployable unit (can run as ZooKeeperServerMain for standalone or QuorumPeerMain for distributed mode) containing all core coordination logic, in-memory data tree, request
+  processing pipeline, and session management.
+  2. Admin Server - Embedded Jetty-based HTTP server (JettyAdminServer) running on port 8080, providing REST endpoints for monitoring and management.
+  3. File System Storage - External dependency where transaction logs and snapshots are persisted using the FileTxnSnapLog component.
+  4. Prometheus Metrics Server - Optional container from the zookeeper-prometheus-metrics module, providing a separate HTTP endpoint for metrics when configured.
+  5. Other ZooKeeper Servers - External systems representing peer nodes in the ensemble, communicating via QuorumCnxManager for leader election and replication.
+
+  The diagram strictly follows C4 container level abstraction, showing deployable/runnable units and their interactions based on the actual codebase structure I analyzed.

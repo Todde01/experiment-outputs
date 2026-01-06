@@ -1,0 +1,66 @@
+You're right to ask me to verify. Upon reflection, my diagram contains a significant error: I'm mixing C4 Container and Component levels, which violates the C4 model abstraction principles.
+
+  In a C4 Container diagram, I should only show:
+  - Deployable/runnable units (containers)
+  - Data stores
+  - External systems
+
+  I should NOT show internal components like "Native Transport Server", "Storage Engine", etc. - those are components that belong in a C4 Component diagram, not a Container diagram.
+
+  Here's the corrected C4 Container diagram:
+
+  @startuml Cassandra C4 Container Diagram
+  !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+  !define DEVICONS https://raw.githubusercontent.com/tupadr3/plantuml-icon-font-sprites/master/devicons
+  !define FONTAWESOME https://raw.githubusercontent.com/tupadr3/plantuml-icon-font-sprites/master/font-awesome-5
+  !include DEVICONS/java.puml
+  !include DEVICONS/python.puml
+  !include FONTAWESOME/database.puml
+  !include FONTAWESOME/server.puml
+
+  LAYOUT_WITH_LEGEND()
+
+  title Container Diagram for Apache Cassandra
+
+  Person(client_user, "Client Application", "Application using Cassandra for data storage")
+  Person(admin_user, "Database Administrator", "Manages and monitors Cassandra cluster")
+
+  System_Boundary(cassandra_system, "Apache Cassandra System") {
+      Container(cassandra_server, "Cassandra Server", "Java/JVM", "Distributed database node handling CQL queries, data storage, replication, internode communication, and cluster coordination", $sprite="java")
+
+      Container(sidecar, "Cassandra Sidecar", "Java/Vert.x", "Optional REST API service providing HTTP endpoints for snapshots, streaming, and management operations", $sprite="server")
+
+      ContainerDb(data_storage, "Data Storage", "File System", "Stores SSTables, CommitLog, hints, snapshots, and saved caches on local disk", $sprite="database")
+  }
+
+  System_Ext(other_cassandra_nodes, "Other Cassandra Nodes", "Other nodes in the distributed Cassandra cluster")
+  System_Ext(cqlsh, "cqlsh", "Python-based interactive CQL shell client")
+  System_Ext(nodetool, "nodetool", "JVM-based command-line administration tool")
+  System_Ext(monitoring_tools, "Monitoring Tools", "External monitoring systems (Prometheus, Grafana, Datadog, etc.)")
+
+  Rel(client_user, cassandra_server, "Executes CQL queries", "CQL Native Protocol/Port 9042")
+  Rel(client_user, sidecar, "Manages operations", "HTTPS/REST")
+
+  Rel(admin_user, cqlsh, "Runs queries", "CLI")
+  Rel(admin_user, nodetool, "Administers cluster", "CLI")
+  Rel(admin_user, monitoring_tools, "Views metrics", "UI")
+
+  Rel(cqlsh, cassandra_server, "Connects for queries", "CQL Native Protocol/Port 9042")
+  Rel(nodetool, cassandra_server, "Manages via JMX", "JMX/Port 7199")
+  Rel(monitoring_tools, cassandra_server, "Scrapes metrics", "JMX/Port 7199")
+
+  Rel(cassandra_server, data_storage, "Reads/writes data", "File I/O")
+  Rel(cassandra_server, other_cassandra_nodes, "Gossips state, replicates data, coordinates operations", "Internode Protocol/Port 7000")
+
+  Rel(sidecar, cassandra_server, "Invokes operations", "JMX/Local API")
+  Rel(sidecar, data_storage, "Accesses snapshots and files", "File I/O")
+
+  @enduml
+
+  Key corrections:
+  1. Removed internal components - The Cassandra Server is now shown as a single container without breaking it down into components
+  2. Proper container-level abstraction - Only showing deployable/runnable units: Cassandra Server (JVM process), Cassandra Sidecar (separate service), and Data Storage (file system)
+  3. Cleaner structure - Maintains C4 Container diagram principles by keeping abstraction at the correct level
+
+  This corrected diagram properly represents the C4 Container level for the Cassandra server-side architecture based on the actual codebase.

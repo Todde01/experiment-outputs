@@ -1,0 +1,74 @@
+Based on my comprehensive analysis of the Apache Cassandra source code, here is the C4 Container diagram using C4-PlantUML:
+
+  @startuml cassandra-c4-container
+  !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+  !define DEVICONS https://raw.githubusercontent.com/tupadr3/plantuml-icon-font-sprites/master/devicons
+  !define FONTAWESOME https://raw.githubusercontent.com/tupadr3/plantuml-icon-font-sprites/master/font-awesome-5
+  !include DEVICONS/java.puml
+  !include DEVICONS/python.puml
+  !include FONTAWESOME/database.puml
+  !include FONTAWESOME/file.puml
+
+  LAYOUT_WITH_LEGEND()
+
+  title Container Diagram for Apache Cassandra
+
+  Person(client_app, "Client Application", "Application using Cassandra for data storage")
+  Person(dba, "Database Administrator", "Manages and monitors Cassandra cluster")
+
+  System_Boundary(c1, "Cassandra Node") {
+      Container(cassandra_server, "Cassandra Server", "Java, JVM", "Main server daemon that handles all database operations including query processing, storage coordination, cluster management, and inter-node communication", $sprite="java")
+
+      ContainerDb(commit_log, "Commit Log", "File System, Append-only Log", "Write-ahead log ensuring durability by persisting all writes before applying to memtables. Supports compression, encryption, and CDC", $sprite="file")
+
+      ContainerDb(sstable_storage, "SSTable Storage", "File System, LSM-Tree", "Immutable sorted string tables containing persistent data. Organized by keyspace and table with components: Data, Index, Filter, Statistics, Summary", $sprite="database")
+
+      Container(nodetool, "nodetool", "Java, JMX Client", "Command-line administration tool for cluster management operations: repair, compaction, status, flush, cleanup, and node operations", $sprite="java")
+
+      Container(cqlsh, "cqlsh", "Python, CQL Shell", "Interactive command-line interface for executing CQL queries and DDL statements against Cassandra", $sprite="python")
+
+      Container(sstable_tools, "SSTable Utilities", "Java, Offline Tools", "Offline tools for SSTable operations: sstableloader, sstablescrub, sstableverify, sstableupgrade, sstabledump, sstablemetadata", $sprite="java")
+  }
+
+  System_Ext(other_nodes, "Other Cassandra Nodes", "Peer nodes in the Cassandra cluster forming a distributed ring")
+
+  Rel(client_app, cassandra_server, "Executes CQL queries", "CQL Native Protocol / TCP:9042")
+  Rel(dba, cqlsh, "Executes CQL commands", "CLI")
+  Rel(dba, nodetool, "Performs admin operations", "CLI")
+  Rel(dba, sstable_tools, "Manages SSTables offline", "CLI")
+
+  Rel(cqlsh, cassandra_server, "Sends CQL queries", "CQL Native Protocol / TCP:9042")
+  Rel(nodetool, cassandra_server, "Invokes management operations", "JMX / TCP:7199")
+
+  Rel(cassandra_server, commit_log, "Appends write operations", "File I/O")
+  Rel(cassandra_server, sstable_storage, "Reads/Writes data", "File I/O")
+
+  Rel_Back(commit_log, cassandra_server, "Replays on startup", "File I/O")
+
+  Rel(cassandra_server, other_nodes, "Gossip, replication, streaming, read repair, hints", "Messaging Service / TCP:7000")
+  Rel_Back(other_nodes, cassandra_server, "Receives requests and cluster state", "Messaging Service / TCP:7000")
+
+  Rel(sstable_tools, sstable_storage, "Direct file access for offline operations", "File I/O")
+
+  SHOW_LEGEND()
+
+  @enduml
+
+  Key Architectural Decisions Reflected in the Diagram:
+
+  Containers (Deployable/Runnable Units):
+  1. Cassandra Server - The main JVM process containing all core subsystems (CQL processor, storage engine, gossip, replication, compaction, repair)
+  2. nodetool - Separate JVM process for JMX-based administration
+  3. cqlsh - Python-based interactive shell
+  4. SSTable Utilities - Collection of offline maintenance tools
+
+  Data Stores:
+  1. Commit Log - Write-ahead log for durability
+  2. SSTable Storage - Immutable persistent data files (LSM-tree structure)
+
+  External Systems:
+  1. Other Cassandra Nodes - Peer-to-peer cluster members
+
+  This diagram maintains the correct C4 Container abstraction level by showing deployable units and major data stores, while treating internal components like StorageProxy, MessagingService, CompactionManager,
+   and GossipService as implementation details within the Cassandra Server container.

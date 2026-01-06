@@ -1,0 +1,40 @@
+You're right to question this. After reviewing my analysis, I need to make corrections. The diagram has issues with the abstraction level - I've mixed runtime components with libraries/modules that aren't
+separate deployable containers. Let me provide a corrected version:
+
+plantuml
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+Person(client, "Client Application", "Application using ZooKeeper")
+
+System_Boundary(zk_system, "Apache ZooKeeper") {
+    Container(zk_server, "ZooKeeper Server", "Java", "Standalone or quorum server process handling client requests, data storage, and coordination")
+    ContainerDb(txn_log, "Transaction Log", "File System", "Write-ahead log storing all transactions")
+    ContainerDb(snapshot_store, "Snapshot Store", "File System", "Periodic snapshots of the data tree")
+    Container(admin_server, "Admin Server", "Java/Jetty", "HTTP server for administrative commands and monitoring")
+    Container(metrics_exporter, "Metrics Exporter", "Java/Prometheus", "Optional metrics provider exposing server metrics")
+}
+
+Rel(client, zk_server, "Connects to", "TCP (ZooKeeper protocol)")
+Rel(zk_server, txn_log, "Writes transactions to", "File I/O")
+Rel(zk_server, snapshot_store, "Reads/writes snapshots", "File I/O")
+Rel(zk_server, zk_server, "Quorum communication", "TCP (Leader/Follower protocol)")
+Rel(admin_server, zk_server, "Queries state from")
+Rel(metrics_exporter, zk_server, "Collects metrics from")
+Rel(client, admin_server, "Monitors via", "HTTP")
+
+@enduml
+
+
+Key corrections:
+
+1. ZooKeeper Server is the main deployable container - it includes all the internal components (DataTree, Request Processors, Session Tracker, Connection Factory, Quorum Peer logic, Jute serialization) as
+internal modules, not separate containers
+2. Transaction Log and Snapshot Store are data stores (file system based), not separate runtime processes
+3. Admin Server runs as part of the server process but is a distinct HTTP endpoint
+4. Metrics Exporter is an optional pluggable component
+5. Removed internal libraries (Jute, Request Processor Chain, DataTree, Session Tracker, Connection Factory, Quorum Peer) as these are code modules within the server process, not separate deployable containers
+
+This correctly represents the C4 Container level where containers are deployable/runnable units.

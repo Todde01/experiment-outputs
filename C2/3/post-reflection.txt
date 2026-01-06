@@ -1,0 +1,21 @@
+@startuml
+  !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+  LAYOUT_LEFT_RIGHT()
+  LAYOUT_WITH_LEGEND()
+
+  Person(client, "Client Application", "ZooKeeper client/CLI")
+  System_Ext(monitor, "Monitoring/Prometheus", "Scrapes metrics endpoints")
+
+  System_Boundary(zke, "ZooKeeper Ensemble") {
+    Container(zks, "ZooKeeper Server Node (QuorumPeer)", "Java – zookeeper-server", "Handles client protocol (Netty/NIOServerCnxnFactory), maintains DataTree/sessions, runs leader/follower roles via QuorumPeer/Leader/Follower, and serves admin HTTP (JettyAdminServer/Commands).")
+    ContainerDb(store, "Txn/Snapshot Store", "Local filesystem", "FileTxnSnapLog and FileSnap persist znodes, sessions, and snapshots.")
+    Container(metrics, "Prometheus Metrics Endpoint", "Java – zookeeper-metrics-providers", "PrometheusMetricsProvider exposes ServerMetrics via HTTP/HTTPS when enabled.")
+  }
+
+  Rel(client, zks, "ZooKeeper protocol", "TCP")
+  Rel(zks, store, "Persist/restore state", "FileTxnLog/FileSnap")
+  Rel_R(zks, zks, "Replicate proposals & leader election", "QuorumCnxManager/LearnerHandler/Leader")
+  Rel(monitor, metrics, "Scrape metrics", "HTTP/HTTPS")
+  Rel(zks, metrics, "Publish metrics", "ServerMetrics -> PrometheusMetricsProvider")
+
+  @enduml

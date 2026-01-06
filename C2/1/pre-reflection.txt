@@ -1,0 +1,25 @@
+@startuml
+  !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+  LAYOUT_WITH_LEGEND()
+
+  Person_Ext(client, "ZooKeeper Client", "Applications using the ZooKeeper client library")
+  Person_Ext(operator, "Operator", "Uses admin endpoints for commands/status")
+  System_Ext(monitor, "Monitoring / Metrics Scraper", "Scrapes HTTP/HTTPS metrics (e.g., Prometheus)")
+
+  System_Boundary(zksys, "ZooKeeper Ensemble") {
+    Container(zknode1, "ZooKeeper Server Node", "Java process (zookeeper-server)", "Runs QuorumPeerMain; handles client sessions via ServerCnxnFactory and request processors; participates as Leader/Follower/Observer using quorum classes.")
+    Container(zknode2, "ZooKeeper Peer", "Java process (zookeeper-server)", "Another QuorumPeer instance in the ensemble.")
+    ContainerDb(zkdb, "Local DataDir (Txn Log + Snapshots)", "FileTxnSnapLog / ZKDatabase", "Per-node persistent storage of ZooKeeper state.")
+    Container(zadmin, "AdminServer", "Jetty HTTP server", "AdminServer/JettyAdminServer started from QuorumPeer for operational commands and status.")
+    Container(zmetrics, "Metrics Provider", "SPI (e.g., PrometheusMetricsProvider)", "Bootstrapped via MetricsProviderBootstrap to expose ZooKeeper metrics over HTTP/HTTPS.")
+  }
+
+  Rel(client, zknode1, "ZooKeeper protocol on clientPort/secureClientPort", "TCP")
+  Rel(operator, zadmin, "Manage and query node state", "HTTP(S)")
+  Rel(zknode1, zkdb, "Read/write snapshots and txn logs", "Local disk")
+  Rel(zknode1, zadmin, "Starts/embeds AdminServer", "In-process")
+  Rel(zknode1, zmetrics, "Publishes metrics events", "In-process SPI")
+  Rel(monitor, zmetrics, "Scrape metrics", "HTTP(S)")
+  Rel(zknode1, zknode2, "Quorum replication & leader election (QuorumCnxManager/FastLeaderElection)", "ZAB over quorum/election ports")
+
+  @enduml

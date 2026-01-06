@@ -1,0 +1,42 @@
+After verifying the source code, I found a few areas that need correction. Here's the corrected C4 container diagram:
+
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+  LAYOUT_WITH_LEGEND()
+
+  title Container Diagram for Apache Cassandra
+
+  Person(client, "Application Client", "Application using Cassandra database")
+  Person(admin, "Administrator", "Database administrator managing nodes")
+  Person(ops, "Operations Engineer", "Manages backups, snapshots, streaming operations")
+
+  System_Boundary(cassandra_cluster, "Apache Cassandra Cluster") {
+      Container(cassandra_node, "Cassandra Database Server", "Java/JVM", "Distributed NoSQL database node. Handles CQL queries, manages data persistence (CommitLog, MemTables, SSTables), coordinates distributed operations (gossip, replication, streaming), and provides cluster management via JMX.")
+
+      Container(sidecar, "Cassandra Sidecar", "Java/Vert.x", "HTTP REST API service for operational tasks. Provides SSTable upload/download, snapshot management, CDC (Change Data Capture) streaming, health monitoring, and metrics exposure. Communicates with Cassandra via JMX.")
+
+      ContainerDb(storage, "Persistent Data Storage", "File System (CommitLog, SSTables, Hints, Snapshots)", "On-disk storage containing write-ahead log (CommitLog), sorted string tables (SSTables), hints for unavailable nodes, and snapshot backups.")
+  }
+
+  Rel(client, cassandra_node, "Executes CQL queries", "CQL Native Protocol/TCP:9042")
+  Rel(admin, cassandra_node, "Manages cluster operations", "JMX/TCP:7199")
+  Rel(ops, sidecar, "Performs operational tasks", "HTTPS/REST")
+
+  Rel(cassandra_node, storage, "Persists and retrieves data", "File I/O")
+  Rel(sidecar, cassandra_node, "Queries operations and metrics", "JMX/TCP:7199")
+  Rel(sidecar, storage, "Direct file access for SSTables and snapshots", "File I/O")
+
+  Rel(cassandra_node, cassandra_node, "Cluster coordination and data replication", "Gossip, Messaging, Streaming/TCP:7000,7001", "Inter-node communication for distributed operations")
+@enduml
+
+  Key corrections made:
+
+  1. More accurate container descriptions - Clarified that the Cassandra server handles the full stack of storage, coordination, and query processing
+  2. Storage technology details - Specified that storage includes "CommitLog, SSTables, Hints, Snapshots" rather than just "File System"
+  3. Sidecar communication - Made explicit that Sidecar communicates with Cassandra via JMX on port 7199 (verified in
+  cassandra-sidecar/adapters/adapters-base/src/main/java/org/apache/cassandra/sidecar/adapters/base/jmx/ directory)
+  4. More precise relationship descriptions - Updated labels to better reflect actual interactions
+  5. Confirmed cassandra-dtest is NOT included - It's purely a testing framework, not a runtime container
+
+  All architectural elements have been verified against the actual source code in /home/todde01/code/Cassandra/.

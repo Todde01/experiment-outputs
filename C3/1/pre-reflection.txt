@@ -1,0 +1,88 @@
+Based on my analysis of the Cassandra codebase, here is the C4 Container diagram using C4-PlantUML:
+
+  @startuml Cassandra C4 Container Diagram
+  !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+  !define DEVICONS https://raw.githubusercontent.com/tupadr3/plantuml-icon-font-sprites/master/devicons
+  !define FONTAWESOME https://raw.githubusercontent.com/tupadr3/plantuml-icon-font-sprites/master/font-awesome-5
+  !include DEVICONS/java.puml
+  !include DEVICONS/python.puml
+  !include FONTAWESOME/database.puml
+  !include FONTAWESOME/server.puml
+
+  LAYOUT_WITH_LEGEND()
+
+  title Container Diagram for Apache Cassandra
+
+  Person(client_user, "Client Application", "Application using Cassandra for data storage")
+  Person(admin_user, "Database Administrator", "Manages and monitors Cassandra cluster")
+
+  System_Boundary(cassandra_system, "Apache Cassandra System") {
+
+      Container(cassandra_node, "Cassandra Node", "Java/JVM", "Distributed NoSQL database node providing data storage, replication, and distributed coordination", $sprite="java")
+
+      Container_Boundary(cassandra_node_internals, "Cassandra Node Internal Components") {
+          Component(native_transport, "Native Transport Server", "Netty/Java", "Handles CQL client connections via native protocol (port 9042)")
+          Component(storage_engine, "Storage Engine", "Java", "Manages data persistence: CommitLog, Memtables, SSTables, compaction")
+          Component(query_processor, "CQL Query Processor", "Java", "Parses and executes CQL queries")
+          Component(internode_messaging, "Internode Messaging Service", "Netty/Java", "Handles cluster communication, gossip protocol, and node-to-node messaging")
+          Component(streaming_service, "Streaming Service", "Java", "Manages bulk data transfer between nodes for repair, bootstrap, and rebuild")
+          Component(jmx_interface, "JMX Management Interface", "JMX/Java", "Exposes management operations and MBeans for monitoring")
+          Component(metrics_system, "Metrics System", "Dropwizard Metrics", "Collects and exposes performance metrics via JMX")
+      }
+
+      Container(sidecar, "Cassandra Sidecar", "Java/Vert.x", "REST API service providing HTTP endpoints for operations like snapshots, streaming, and management", $sprite="server")
+
+      ContainerDb(data_files, "Data Storage", "File System", "Stores SSTables, commit logs, hints, and snapshots on disk", $sprite="database")
+  }
+
+  System_Ext(other_nodes, "Other Cassandra Nodes", "Other nodes in the Cassandra cluster")
+  System_Ext(cqlsh, "cqlsh", "Python-based CQL shell for interactive queries")
+  System_Ext(nodetool, "nodetool", "JVM-based command-line administration tool")
+  System_Ext(monitoring_system, "Monitoring System", "External monitoring tools (e.g., Prometheus, Grafana, Datadog)")
+
+  Rel(client_user, cassandra_node, "Executes CQL queries", "CQL Native Protocol/TCP")
+  Rel(client_user, sidecar, "Manages snapshots, streaming", "HTTPS/REST")
+  Rel(admin_user, cqlsh, "Runs interactive queries", "CLI")
+  Rel(admin_user, nodetool, "Administers cluster", "CLI")
+  Rel(admin_user, monitoring_system, "Views metrics and health", "UI/Dashboard")
+
+  Rel(cqlsh, native_transport, "Connects to", "CQL Native Protocol/Port 9042")
+  Rel(nodetool, jmx_interface, "Manages via", "JMX/Port 7199")
+  Rel(monitoring_system, jmx_interface, "Scrapes metrics from", "JMX/Port 7199")
+
+  Rel(native_transport, query_processor, "Forwards CQL requests to", "Internal API")
+  Rel(query_processor, storage_engine, "Reads/writes data via", "Internal API")
+  Rel(storage_engine, data_files, "Persists data to", "File I/O")
+
+  Rel(internode_messaging, other_nodes, "Gossips cluster state, coordinates operations", "Internode Protocol/Port 7000")
+  Rel(streaming_service, other_nodes, "Streams SSTables for repair/bootstrap", "Streaming Protocol/Port 7000")
+  Rel(storage_engine, internode_messaging, "Coordinates distributed operations via", "Internal API")
+  Rel(storage_engine, streaming_service, "Transfers data via", "Internal API")
+
+  Rel(sidecar, cassandra_node, "Invokes operations on", "JMX + Local File Access")
+  Rel(sidecar, data_files, "Accesses snapshots and data files", "File I/O")
+
+  Rel(metrics_system, jmx_interface, "Publishes metrics to", "JMX")
+
+  @enduml
+
+  Key Containers Identified:
+
+  1. Cassandra Node - The main JVM-based database process with internal components:
+    - Native Transport Server (CQL protocol handler)
+    - Storage Engine (CommitLog, Memtables, SSTables, Compaction)
+    - CQL Query Processor
+    - Internode Messaging Service (Gossip, distributed coordination)
+    - Streaming Service (data transfer between nodes)
+    - JMX Management Interface
+    - Metrics System
+  2. Cassandra Sidecar - Separate Vert.x-based REST API service for management operations
+  3. Data Storage - File system persistence layer
+  4. External Systems (treated as external per your requirement):
+    - cqlsh (Python CLI client)
+    - nodetool (JVM admin tool)
+    - Other Cassandra Nodes in the cluster
+    - Monitoring systems
+
+  This diagram maintains C4 Container-level abstraction by showing deployable/runnable units and major runtime processes within the Cassandra system, based on the actual codebase structure.

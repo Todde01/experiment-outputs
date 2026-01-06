@@ -1,0 +1,56 @@
+You're right to question this. Let me review and provide a corrected version. The main issue is that I'm mixing abstraction levels - some components are too granular for the C4 Container level. Here's the
+corrected diagram:
+
+plantuml
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+Person(client, "Client Application", "Application using ZooKeeper")
+
+System_Boundary(zk_ensemble, "ZooKeeper Ensemble") {
+    Container(leader, "Leader Server", "Java/QuorumPeer", "Processes writes, coordinates replication, manages quorum")
+    Container(follower1, "Follower Server", "Java/QuorumPeer", "Handles reads, replicates state, votes in elections")
+    Container(follower2, "Follower Server", "Java/QuorumPeer", "Handles reads, replicates state, votes in elections")
+    Container(observer, "Observer Server", "Java/QuorumPeer", "Handles reads, replicates state, no voting")
+
+    ContainerDb(txn_log, "Transaction Log", "File System", "Write-ahead log for transactions")
+    ContainerDb(snapshots, "Snapshots", "File System", "Periodic state snapshots")
+
+    Container(admin_server, "Admin Server", "Jetty", "HTTP API for monitoring and commands")
+}
+
+Rel(client, leader, "Writes to", "TCP:2181")
+Rel(client, follower1, "Reads from", "TCP:2181")
+Rel(client, follower2, "Reads from", "TCP:2181")
+Rel(client, observer, "Reads from", "TCP:2181")
+Rel(client, admin_server, "Monitors", "HTTP:8080")
+
+Rel(leader, follower1, "Replicates to", "TCP:2888")
+Rel(leader, follower2, "Replicates to", "TCP:2888")
+Rel(leader, observer, "Replicates to", "TCP:2888")
+
+Rel(follower1, leader, "Forwards writes, election", "TCP:3888")
+Rel(follower2, leader, "Forwards writes, election", "TCP:3888")
+
+Rel(leader, txn_log, "Writes to")
+Rel(leader, snapshots, "Creates")
+Rel(follower1, txn_log, "Writes to")
+Rel(follower1, snapshots, "Creates")
+Rel(follower2, txn_log, "Writes to")
+Rel(follower2, snapshots, "Creates")
+Rel(observer, txn_log, "Writes to")
+Rel(observer, snapshots, "Creates")
+
+@enduml
+
+
+Key corrections:
+1. Removed internal components like Request Processor Chain, DataTree, ZKDatabase, Session Tracker - these are internal libraries/modules, not separate containers
+2. Kept only deployable units: Leader, Followers, Observer servers (each is a runnable JVM process)
+3. Simplified storage: Transaction Log and Snapshots as database containers (file system storage)
+4. Admin Server: Separate deployable component (can be disabled)
+5. Correct relationships: Each server writes its own logs/snapshots, clients can connect to any server
+
+This properly represents the C4 Container level - showing independently deployable/runnable units within the ZooKeeper system.

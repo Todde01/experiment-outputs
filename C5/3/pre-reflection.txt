@@ -1,0 +1,87 @@
+Based on my analysis of the Apache Cassandra source code, here is the C4 Container diagram in PlantUML format:
+
+plantuml
+@startuml Cassandra C4 Container Diagram
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Container Diagram for Apache Cassandra
+
+Person(client, "Client Application", "Application using Cassandra database")
+
+System_Boundary(cassandra, "Apache Cassandra Cluster") {
+    Container(cql_transport, "CQL Native Transport", "Netty/Java", "Handles CQL protocol connections, authentication, and query routing")
+
+    Container(storage_service, "Storage Service", "Java", "Manages cluster membership, token ranges, and coordinates distributed operations")
+
+    Container(storage_proxy, "Storage Proxy", "Java", "Coordinates read/write operations across replicas, handles consistency levels")
+
+    Container(query_processor, "Query Processor", "Java/CQL3", "Parses and executes CQL queries, manages prepared statements")
+
+    Container(memtable, "Memtable", "Java/In-Memory", "In-memory write buffer for recent data updates")
+
+    Container(sstable_engine, "SSTable Engine", "Java/Disk", "Manages immutable on-disk data files (SSTables), handles compaction")
+
+    Container(commitlog, "Commit Log", "Java/Disk", "Write-ahead log for durability, sequential append-only")
+
+    Container(compaction_manager, "Compaction Manager", "Java", "Manages background SSTable compaction and optimization")
+
+    Container(gossip, "Gossip Protocol", "Java", "Peer-to-peer cluster state dissemination and failure detection")
+
+    Container(repair_service, "Repair Service", "Java", "Anti-entropy service for data consistency across replicas")
+
+    Container(streaming, "Streaming Service", "Java", "Handles bulk data transfer for bootstrap, repair, and rebuild")
+
+    Container(jmx_interface, "JMX Interface", "Java/JMX", "Management and monitoring interface")
+
+    ContainerDb(cache, "Cache Layer", "Java/Off-Heap", "Row cache, key cache, and counter cache")
+}
+
+Rel(client, cql_transport, "Executes queries", "CQL/TCP")
+Rel(client, jmx_interface, "Monitors/Manages", "JMX")
+
+Rel(cql_transport, query_processor, "Routes queries to")
+Rel(query_processor, storage_proxy, "Coordinates operations via")
+
+Rel(storage_proxy, memtable, "Writes to")
+Rel(storage_proxy, sstable_engine, "Reads from")
+Rel(storage_proxy, cache, "Checks/Updates")
+Rel(storage_proxy, commitlog, "Appends to")
+
+Rel(memtable, sstable_engine, "Flushes to")
+Rel(sstable_engine, compaction_manager, "Managed by")
+
+Rel(storage_service, gossip, "Uses for cluster state")
+Rel(storage_service, streaming, "Coordinates data transfer")
+Rel(storage_service, repair_service, "Schedules repairs")
+
+Rel(repair_service, streaming, "Uses for data sync")
+Rel(repair_service, sstable_engine, "Validates data in")
+
+Rel(gossip, storage_service, "Updates cluster topology")
+
+Rel_Back(jmx_interface, storage_service, "Exposes metrics from")
+Rel_Back(jmx_interface, compaction_manager, "Exposes metrics from")
+
+@enduml
+
+
+This C4 Container diagram represents the key deployable/runnable units within Apache Cassandra based on the actual source code structure:
+
+Key Containers:
+• **CQL Native Transport**: Handles client connections via the native protocol (found in transport/ package)
+• **Storage Service**: Core cluster coordination service (service/StorageService.java)
+• **Storage Proxy**: Coordinates distributed read/write operations (service/StorageProxy.java)
+• **Query Processor**: CQL query parsing and execution (cql3/QueryProcessor.java)
+• **Memtable**: In-memory data structure for writes (db/memtable/)
+• **SSTable Engine**: On-disk storage format management (io/sstable/)
+• **Commit Log**: Write-ahead log for durability (db/commitlog/)
+• **Compaction Manager**: Background compaction processes (db/compaction/)
+• **Gossip Protocol**: Cluster membership and failure detection (gms/)
+• **Repair Service**: Anti-entropy repair mechanism (repair/)
+• **Streaming Service**: Bulk data transfer (streaming/)
+• **JMX Interface**: Management and monitoring
+• **Cache Layer**: Various caching mechanisms (cache/)
+
+The diagram maintains proper C4 Container level abstraction, showing deployable units and their interactions within the Cassandra server architecture.

@@ -1,0 +1,65 @@
+Based on my comprehensive analysis of the Apache Cassandra codebase, here is the C4 container diagram in PlantUML format:
+
+  @startuml Cassandra C4 Container Diagram
+  !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+  LAYOUT_WITH_LEGEND()
+
+  title Container Diagram for Apache Cassandra Distributed Database
+
+  Person(client_app, "Client Application", "Application requiring distributed data storage")
+  Person(admin, "Administrator", "Manages and monitors the Cassandra cluster")
+
+  System_Boundary(cassandra_cluster, "Apache Cassandra Cluster") {
+      Container(node1, "Cassandra Node", "Java/JVM Process", "Peer-to-peer database server providing distributed storage, query processing, replication, and cluster coordination. Includes: Storage Engine (Memtable, CommitLog, Compaction), CQL Query Processor, Gossip Service, Streaming, Repair, Replication, Native Protocol Server, Inter-node Messaging")
+
+      Container(node2, "Cassandra Node", "Java/JVM Process", "Peer-to-peer database server (replica)")
+
+      Container(node3, "Cassandra Node", "Java/JVM Process", "Peer-to-peer database server (replica)")
+
+      ContainerDb(storage1, "Local File System Storage", "File System", "Persistent storage for SSTables (data files), CommitLog (write-ahead log), Hints, Saved Caches, and System Keyspace data")
+
+      ContainerDb(storage2, "Local File System Storage", "File System", "Persistent storage for node 2")
+
+      ContainerDb(storage3, "Local File System Storage", "File System", "Persistent storage for node 3")
+  }
+
+  System_Ext(monitoring, "Monitoring System", "Collects metrics via JMX")
+
+  Rel(client_app, node1, "Executes CQL queries", "CQL Native Protocol (TCP 9042)")
+  Rel(client_app, node2, "Executes CQL queries", "CQL Native Protocol (TCP 9042)")
+  Rel(client_app, node3, "Executes CQL queries", "CQL Native Protocol (TCP 9042)")
+
+  Rel(admin, node1, "Manages cluster", "nodetool/JMX, cqlsh")
+
+  Rel(node1, node2, "Replicates data, coordinates queries, gossips cluster state, streams data", "Inter-node Protocol (TCP 7000)")
+  Rel(node1, node3, "Replicates data, coordinates queries, gossips cluster state, streams data", "Inter-node Protocol (TCP 7000)")
+  Rel(node2, node3, "Replicates data, coordinates queries, gossips cluster state, streams data", "Inter-node Protocol (TCP 7000)")
+
+  Rel(node1, storage1, "Reads/Writes", "File I/O (SSTables, CommitLog, Hints)")
+  Rel(node2, storage2, "Reads/Writes", "File I/O (SSTables, CommitLog, Hints)")
+  Rel(node3, storage3, "Reads/Writes", "File I/O (SSTables, CommitLog, Hints)")
+
+  Rel(monitoring, node1, "Scrapes metrics", "JMX (TCP 7199)")
+  Rel(monitoring, node2, "Scrapes metrics", "JMX (TCP 7199)")
+  Rel(monitoring, node3, "Scrapes metrics", "JMX (TCP 7199)")
+
+  SHOW_LEGEND()
+
+  @enduml
+
+  Key Architectural Insights:
+
+  1. Cassandra Node (Java/JVM Process): The core deployable unit - a monolithic process containing all major subsystems found in the codebase:
+    - Storage Engine (Memtable, CommitLog, SSTable management, Compaction)
+    - CQL Query Processor
+    - Gossip-based cluster membership
+    - Native Protocol Server (client connections)
+    - Inter-node messaging
+    - Replication coordination
+    - Streaming and Repair services
+  2. Local File System Storage: Each node has its own embedded persistent storage (not a separate database process) containing SSTables, CommitLog, Hints, and caches.
+  3. Peer-to-Peer Architecture: All nodes are equal and communicate directly with each other for replication, query coordination, gossip, and data streaming (port 7000).
+  4. External Actors: Client applications connect via CQL Native Protocol (port 9042), administrators use nodetool/JMX, and monitoring systems scrape JMX metrics (port 7199).
+
+  This diagram accurately reflects the C4 container level abstraction based on the actual codebase structure in /home/todde01/code/Cassandra/cassandra.

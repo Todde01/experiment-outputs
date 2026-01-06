@@ -1,0 +1,22 @@
+@startuml
+  !includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+  Person_Ext(client, "CQL/HTTP Clients", "Apps and tools using CQL or REST/HTTP")
+  System_Ext(s3, "Object Storage (S3)", "Used for backup/restore objects")
+  System_Ext(peerNodes, "Peer Cassandra Nodes", "Other nodes running the Cassandra daemon")
+
+  System_Boundary(cassandra, "Apache Cassandra Deployment") {
+    ContainerDb(node, "Cassandra Node", "Java (CassandraDaemon)", "Stores data; handles CQL, gossip/replication/streaming; exposes native transport and JMX")
+    Container(sidecar, "Cassandra Sidecar", "Java + Vert.x (cassandra-sidecar/server)", "REST service for health, schema reporting, SSTable upload/restore, live migration; connects to Cassandra via driver and JMX")
+    ContainerDb(storage, "Local Data Files", "Filesystem", "SSTables/commit logs persisted by Cassandra; streamed for upload/restore")
+  }
+
+  Rel(client, node, "CQL native protocol", "tcp/9042")
+  Rel(client, sidecar, "REST/HTTP", "Configured service ports")
+  Rel(sidecar, node, "Cassandra driver + JMX", "CQL + JMX 7199")
+  Rel(node, storage, "Read/write SSTables & commit logs", "disk I/O")
+  Rel(sidecar, storage, "Stream SSTables for upload/restore", "filesystem access")
+  Rel(node, peerNodes, "Gossip, replication, streaming", "internode messaging")
+  Rel(sidecar, s3, "Download/upload SSTable components/manifests", "S3 API")
+
+  @enduml

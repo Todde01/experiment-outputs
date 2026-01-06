@@ -1,0 +1,53 @@
+Based on my analysis of the Cassandra codebase, here is the C4 Container diagram:
+
+  @startuml cassandra-c4-container
+  !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+  LAYOUT_WITH_LEGEND()
+
+  title Container Diagram for Apache Cassandra
+
+  Person(client, "Application Client", "Application using Cassandra database")
+  Person(admin, "Administrator", "Database administrator")
+  Person(ops, "Operations Engineer", "Manages backups, snapshots, data migration")
+
+  System_Boundary(cassandra_cluster, "Apache Cassandra Cluster") {
+      Container(cassandra_node, "Cassandra Database Server", "Java/JVM", "Distributed database node providing data storage, query processing, and cluster coordination. Handles CQL queries, manages data replication, gossip protocol, and inter-node communication.")
+
+      Container(sidecar, "Cassandra Sidecar", "Java/Vert.x", "HTTP REST API service providing operational capabilities: SSTable upload/download, snapshot management, CDC streaming, health checks, and metrics exposure.")
+
+      ContainerDb(storage, "Data Storage", "File System", "Persistent storage for SSTables (sorted string tables), CommitLog (write-ahead log), hints, and snapshots.")
+  }
+
+  Rel(client, cassandra_node, "Executes CQL queries", "CQL Native Protocol/TCP:9042")
+  Rel(admin, cassandra_node, "Manages and monitors", "JMX/TCP:7199")
+  Rel(ops, sidecar, "Manages operations", "HTTPS/REST")
+
+  Rel(cassandra_node, storage, "Reads/writes data", "File I/O")
+  Rel(cassandra_node, storage, "Writes WAL, flushes MemTables to SSTables")
+  Rel(sidecar, cassandra_node, "Queries health and metrics", "JMX")
+  Rel(sidecar, storage, "Manages SSTables and snapshots", "File I/O")
+
+  Rel(cassandra_node, cassandra_node, "Gossip, streaming, replication", "Messaging Service/TCP:7000-7001", "Inter-node communication within cluster")
+
+  @enduml
+
+  This C4 container diagram shows:
+
+  Containers (Deployable Units):
+  1. Cassandra Database Server - Main JVM process containing the CQL server, storage engine (CommitLog, MemTables, SSTables), query coordinator, cluster services (Gossip, messaging, streaming, hints, TCM), and
+  JMX management interface
+  2. Cassandra Sidecar - Separate Vert.x-based HTTP server providing REST API for operational tasks
+  3. Data Storage - File system storage for persistent data (SSTables, CommitLog, snapshots)
+
+  External Actors:
+  - Application clients connecting via CQL protocol
+  - Administrators using JMX for management
+  - Operations engineers using the Sidecar REST API
+
+  Key Relationships:
+  - Clients execute queries against the database server via CQL (port 9042)
+  - Administrators manage nodes via JMX (port 7199)
+  - Operations engineers use the Sidecar REST API for SSTable operations, snapshots, and CDC
+  - Both containers interact with file system storage
+  - Cassandra nodes communicate with each other for replication and coordination (ports 7000-7001)

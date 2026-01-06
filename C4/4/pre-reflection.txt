@@ -1,0 +1,63 @@
+Based on my analysis of the ZooKeeper codebase, here is the C4 Container diagram using C4-PlantUML:
+
+  @startuml ZooKeeper-C4-Container
+  !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+  !define DEVICONS https://raw.githubusercontent.com/tupadr3/plantuml-icon-font-sprites/master/devicons
+  !include DEVICONS/java.puml
+
+  LAYOUT_WITH_LEGEND()
+
+  title C4 Container Diagram for Apache ZooKeeper (Server-Side Architecture)
+
+  Person(admin, "Administrator", "Manages and monitors ZooKeeper")
+  System_Ext(client, "ZooKeeper Client", "Applications using ZooKeeper for coordination")
+  System_Ext(monitoring, "Monitoring System", "Prometheus or other monitoring tools")
+  System_Ext(quorum_peer, "Other Quorum Members", "Other ZooKeeper servers in the ensemble")
+
+  System_Boundary(zk_system, "ZooKeeper Server") {
+      Container(zk_server, "ZooKeeper Server", "Java, JVM Process", "Core server processing requests, managing sessions, coordinating consensus. Runs as QuorumPeerMain (quorum) or ZooKeeperServerMain (standalone). Contains: QuorumPeer, Request Processors, ZKDatabase, DataTree, Session Management, Watch Management, Auth Providers", $sprite="java")
+
+      Container(admin_server, "Admin Server", "Embedded Jetty", "HTTP/HTTPS server providing administrative commands, diagnostics, and runtime metrics (port 8080)", $sprite="java")
+
+      ContainerDb(txn_log, "Transaction Log", "File System", "Write-ahead log storing all state-changing operations sequentially in dataLogDir (log.<zxid> files)")
+
+      ContainerDb(snapshot, "Snapshot Storage", "File System", "Periodic snapshots of entire data tree stored in dataDir (snapshot.<zxid> files)")
+
+      Container(metrics_provider, "Metrics Provider", "Prometheus Exporter (optional)", "Collects and exposes server metrics in Prometheus format for monitoring")
+  }
+
+  Rel(client, zk_server, "Connects to", "TCP (Client Protocol), Jute serialization, NIO/Netty")
+  Rel(admin, admin_server, "Manages via", "HTTP/HTTPS, JSON")
+  Rel(admin_server, zk_server, "Queries", "In-process calls")
+
+  Rel(zk_server, txn_log, "Writes transactions to", "FileTxnLog, Sequential writes")
+  Rel(zk_server, snapshot, "Writes/Reads snapshots", "FileSnap, Periodic snapshots")
+  Rel(txn_log, zk_server, "Replays on startup", "Recovery")
+  Rel(snapshot, zk_server, "Loads on startup", "Initialization")
+
+  Rel(zk_server, quorum_peer, "Coordinates via", "ZAB Protocol (TCP), Leader election, Proposals, Commits, ACKs")
+  Rel(quorum_peer, zk_server, "Syncs state", "Transaction replication")
+
+  Rel(metrics_provider, zk_server, "Collects metrics from", "ServerMetrics, In-process")
+  Rel(monitoring, metrics_provider, "Scrapes metrics", "HTTP, Prometheus format")
+  Rel(monitoring, admin_server, "Polls status", "HTTP commands")
+
+  SHOW_LEGEND()
+  @enduml
+
+  This C4 Container diagram accurately represents the ZooKeeper server-side architecture based on the actual codebase structure at /home/todde01/code/ZooKeeper/. The diagram shows:
+
+  Containers (Deployable/Runnable Units):
+  - ZooKeeper Server: Main JVM process containing all core server logic
+  - Admin Server: Embedded Jetty for HTTP-based administration
+  - Transaction Log & Snapshot Storage: File-based persistence
+  - Metrics Provider: Optional Prometheus exporter
+
+  External Entities:
+  - ZooKeeper Clients (external applications)
+  - Other Quorum Members (in distributed deployments)
+  - Monitoring Systems
+  - Administrators
+
+  The abstraction level is correct for C4 Container level, showing deployable units and their interactions without diving into internal classes (which would be Component level).

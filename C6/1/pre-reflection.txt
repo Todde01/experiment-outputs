@@ -1,0 +1,82 @@
+Based on my analysis of the ZooKeeper source code, here is the C4 Container diagram using C4-PlantUML:
+
+plantuml
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Container Diagram for Apache ZooKeeper
+
+Person(client, "Client Application", "Application using ZooKeeper for coordination")
+
+System_Boundary(zk_cluster, "ZooKeeper Ensemble") {
+    Container(leader, "Leader Server", "Java", "Coordinates writes, manages quorum, processes all write requests")
+    Container(follower1, "Follower Server", "Java", "Replicates state, participates in quorum, handles read requests")
+    Container(follower2, "Follower Server", "Java", "Replicates state, participates in quorum, handles read requests")
+    Container(observer, "Observer Server", "Java", "Replicates state, handles read requests, does not participate in quorum voting")
+}
+
+System_Boundary(server_internals, "ZooKeeper Server Components") {
+    Container(request_processor, "Request Processor Chain", "Java", "PrepRequestProcessor, ProposalRequestProcessor, CommitProcessor, FinalRequestProcessor - processes client requests")
+    Container(datatree, "DataTree", "Java", "In-memory hierarchical data structure storing znodes and their data")
+    Container(zkdatabase, "ZKDatabase", "Java", "Manages DataTree, session tracking, and coordinates with persistence layer")
+    Container(session_tracker, "Session Tracker", "Java", "Tracks client sessions, manages timeouts and ephemeral nodes")
+    Container(txn_log, "Transaction Log", "Java/FileTxnLog", "Write-ahead log for all transactions, ensures durability")
+    Container(snapshot, "Snapshot Manager", "Java/FileSnap", "Periodic snapshots of DataTree for faster recovery")
+    Container(quorum_peer, "Quorum Peer", "Java", "Manages cluster membership, leader election (FastLeaderElection), peer communication")
+    Container(cnxn_factory, "Connection Factory", "Java/Netty or NIO", "Handles client connections via NIOServerCnxnFactory or NettyServerCnxnFactory")
+    Container(admin_server, "Admin Server", "Java/Jetty", "HTTP REST API for monitoring and administration commands")
+}
+
+Rel(client, cnxn_factory, "Connects via", "TCP (2181)")
+Rel(cnxn_factory, request_processor, "Routes requests to")
+Rel(request_processor, zkdatabase, "Reads/writes data")
+Rel(zkdatabase, datatree, "Manages")
+Rel(zkdatabase, session_tracker, "Coordinates with")
+Rel(zkdatabase, txn_log, "Persists transactions")
+Rel(zkdatabase, snapshot, "Creates/loads snapshots")
+
+Rel(leader, quorum_peer, "Runs as")
+Rel(follower1, quorum_peer, "Runs as")
+Rel(follower2, quorum_peer, "Runs as")
+Rel(observer, quorum_peer, "Runs as")
+
+Rel(quorum_peer, request_processor, "Contains")
+Rel(quorum_peer, zkdatabase, "Contains")
+Rel(quorum_peer, cnxn_factory, "Contains")
+Rel(quorum_peer, admin_server, "Contains")
+
+Rel(leader, follower1, "Replicates to", "Quorum Protocol (2888)")
+Rel(leader, follower2, "Replicates to", "Quorum Protocol (2888)")
+Rel(leader, observer, "Replicates to", "Quorum Protocol (2888)")
+Rel(follower1, leader, "Forwards writes, participates in election", "Quorum Protocol (3888)")
+Rel(follower2, leader, "Forwards writes, participates in election", "Quorum Protocol (3888)")
+Rel(observer, leader, "Forwards writes", "Quorum Protocol")
+
+Rel(client, admin_server, "Monitors via", "HTTP (8080)")
+
+ContainerDb(disk_txnlog, "Transaction Log Files", "File System", "Stores transaction logs on disk")
+ContainerDb(disk_snapshot, "Snapshot Files", "File System", "Stores periodic snapshots on disk")
+
+Rel(txn_log, disk_txnlog, "Writes to/reads from")
+Rel(snapshot, disk_snapshot, "Writes to/reads from")
+
+@enduml
+
+
+This C4 Container diagram accurately represents the ZooKeeper server-side architecture based on the actual source code:
+
+Key Containers:
+• **Leader/Follower/Observer Servers**: Deployable runtime instances forming the ensemble
+• **Request Processor Chain**: Pipeline processing requests (PrepRequestProcessor, CommitProcessor, FinalRequestProcessor)
+• **DataTree**: In-memory hierarchical data structure
+• **ZKDatabase**: Coordinates data management and persistence
+• **Session Tracker**: Manages client sessions and ephemeral nodes
+• **Transaction Log (FileTxnLog)**: Write-ahead log for durability
+• **Snapshot Manager (FileSnap)**: Periodic snapshots for recovery
+• **Quorum Peer**: Manages cluster membership and leader election (FastLeaderElection)
+• **Connection Factory**: Handles client connections (NIO or Netty-based)
+• **Admin Server**: Jetty-based HTTP REST API for monitoring
+
+The diagram treats clients as external actors and focuses on the deployable/runnable server components, maintaining the correct C4 Container abstraction level.

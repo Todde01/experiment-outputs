@@ -1,0 +1,50 @@
+After reviewing my analysis, I need to make corrections. Here is the corrected C4 Container diagram:
+
+plantuml
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Container Diagram for Apache ZooKeeper Server Architecture
+
+Person(client, "Client Application", "Application using ZooKeeper for distributed coordination")
+
+System_Boundary(zk_ensemble, "Apache ZooKeeper Ensemble") {
+    Container(zk_server, "ZooKeeper Server", "Java", "Core server instance (standalone, leader, follower, or observer role)")
+    Container(request_processors, "Request Processor Pipeline", "Java", "Chain of processors handling requests (PrepRequestProcessor, SyncRequestProcessor, FinalRequestProcessor)")
+    Container(data_tree, "DataTree", "Java In-Memory", "In-memory hierarchical namespace storing znodes with ACLs")
+    Container(zk_database, "ZKDatabase", "Java", "Manages DataTree and coordinates with persistence layer")
+    Container(txn_log, "Transaction Log", "FileTxnLog", "Write-ahead log for durability")
+    Container(snapshot, "Snapshot Storage", "FileSnap", "Periodic snapshots for recovery")
+    Container(server_cnxn, "Server Connection Handler", "NIO/Netty", "Handles client network connections (NIOServerCnxnFactory or NettyServerCnxnFactory)")
+    Container(session_tracker, "Session Tracker", "Java", "Manages client session lifecycle and expiration")
+    Container(quorum_peer, "Quorum Peer", "Java", "Cluster coordination with leader election and replication (only in ensemble mode)")
+    Container(admin_server, "Admin Server", "Jetty", "HTTP server for monitoring and admin commands")
+}
+
+Rel(client, server_cnxn, "Connects", "TCP:2181")
+Rel(server_cnxn, zk_server, "Forwards requests")
+Rel(zk_server, request_processors, "Processes through")
+Rel(request_processors, zk_database, "Reads/Writes")
+Rel(zk_database, data_tree, "Manages")
+Rel(zk_database, txn_log, "Persists to")
+Rel(zk_database, snapshot, "Snapshots to")
+Rel(zk_server, session_tracker, "Tracks sessions")
+Rel(zk_server, quorum_peer, "Coordinates via")
+Rel(quorum_peer, quorum_peer, "Leader election & replication", "TCP:2888,3888")
+Rel(client, admin_server, "Monitors", "HTTP:8080")
+Rel(admin_server, zk_server, "Queries")
+
+@enduml
+
+
+Key corrections made:
+
+1. ZKDatabase - I missed this important container that sits between the server and DataTree, managing the persistence coordination
+2. Server Connection Handler - More accurate name than "Connection Factory" for the network layer
+3. Simplified relationships - Removed redundant paths and clarified the actual data flow
+4. Removed Metrics Provider as separate container - Metrics are exposed through Admin Server and JMX, not a separate deployable container
+5. Clarified Quorum Peer role - Only exists in ensemble mode, not standalone
+
+The corrected diagram better reflects the actual architecture found in the source code, particularly the ZKDatabase abstraction layer and the proper request flow through the system.
